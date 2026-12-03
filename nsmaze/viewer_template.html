@@ -4,14 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Inside two evolved robots</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
+/* Layout: playback bar pinned at the top; one wide card per robot with its maze (left) and its
+   network (right) side by side, so you can watch the robot move and its network fire together. */
 :root {
   color-scheme: light;
   --bg: #F2F4F6; --surface: #FFFFFF; --ink: #18212B; --muted: #5B6672; --line: #D5DBE1;
-  --wall: #18212B; --pos: #2457C5; --neg: #C2285B; --novelty: #0E8A7A; --fitness: #A8701A;
+  --wall: #2A3440; --pos: #2457C5; --neg: #C2285B; --novelty: #0E8A7A; --fitness: #A8701A;
   --focus: #2457C5;
   --floor: #EDF1F4; --floor-grid: #DCE3E9; --wall-side: #0B1016; --wall-hi: #56636F; --exit: #7A4FD0; --shadow: rgba(16,24,32,0.32);
   box-sizing: border-box;
@@ -22,13 +25,15 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #10151B; --surface: #18202A; --ink: #E6EBF0; --muted: #9AA6B2; --line: #2C3743;
-    --wall: #C9D2DB; --pos: #7DA2F0; --neg: #F07A9E; --novelty: #3CC5B0; --fitness: #E0A64A; --focus: #7DA2F0; --floor: #141C25; --floor-grid: #1E2833; --wall-side: #6F7B87; --wall-hi: #F2F5F8; --exit: #B79CF5; --shadow: rgba(0,0,0,0.6);
+    --wall: #C9D2DB; --pos: #7DA2F0; --neg: #F07A9E; --novelty: #3CC5B0; --fitness: #E0A64A; --focus: #7DA2F0;
+    --floor: #141C25; --floor-grid: #1E2833; --wall-side: #6F7B87; --wall-hi: #F2F5F8; --exit: #B79CF5; --shadow: rgba(0,0,0,0.6);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #10151B; --surface: #18202A; --ink: #E6EBF0; --muted: #9AA6B2; --line: #2C3743;
-  --wall: #C9D2DB; --pos: #7DA2F0; --neg: #F07A9E; --novelty: #3CC5B0; --fitness: #E0A64A; --focus: #7DA2F0; --floor: #141C25; --floor-grid: #1E2833; --wall-side: #6F7B87; --wall-hi: #F2F5F8; --exit: #B79CF5; --shadow: rgba(0,0,0,0.6);
+  --wall: #C9D2DB; --pos: #7DA2F0; --neg: #F07A9E; --novelty: #3CC5B0; --fitness: #E0A64A; --focus: #7DA2F0;
+  --floor: #141C25; --floor-grid: #1E2833; --wall-side: #6F7B87; --wall-hi: #F2F5F8; --exit: #B79CF5; --shadow: rgba(0,0,0,0.6);
 }
 *, *::before, *::after { box-sizing: inherit; }
 html { scroll-padding-top: env(safe-area-inset-top, 0px); }
@@ -37,15 +42,20 @@ body {
   font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 17px; line-height: 1.5;
 }
-main { max-width: 1120px; margin: 0 auto; padding: 40px 20px 56px; }
-h1 { font-size: 2.35rem; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.01em; }
-.lead { max-width: 62ch; margin: 0 0 28px; color: var(--muted); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+main {
+  max-width: 1180px; margin: 0 auto; padding-block: 36px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1 { font-size: 2.3rem; line-height: 1.1; margin: 0 0 10px; text-wrap: balance; }
+.lead { max-width: 64ch; margin: 0 0 20px; color: var(--muted); }
 .lead strong { color: var(--ink); font-weight: 700; }
 
 .transport {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
-  padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-  margin-bottom: 18px;
+  padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  margin-bottom: 14px; box-shadow: 0 6px 14px -12px var(--shadow);
 }
 button, select {
   font: inherit; font-size: 15px; color: var(--ink); background: transparent;
@@ -59,20 +69,26 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; white-space: nowrap; }
 label.speed { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
 
-.robots { display: grid; grid-template-columns: 1fr; gap: 18px; }
-@media (min-width: 900px) { .robots { grid-template-columns: 1fr 1fr; } }
-.robot { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 18px 14px; min-width: 0; }
+.howto { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
+.howto p { margin: 0 0 10px; max-width: 80ch; }
+.keys { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 15px; }
+.key { display: inline-flex; align-items: center; gap: 8px; }
+.key svg { flex: none; }
+
+.robots { display: grid; gap: 18px; }
+.robot { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 14px; min-width: 0; }
 .robot h2 { font-size: 1.2rem; margin: 0; display: flex; align-items: center; gap: 10px; }
 .swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
-.status { margin: 4px 0 12px; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; min-height: 1.5em; }
+.status { margin: 2px 0 12px; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; min-height: 1.5em; }
 .status.done { color: var(--ink); font-weight: 700; }
+.body { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: center; }
+@media (min-width: 880px) { .body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px; } }
 canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
-.net { display: block; width: 100%; height: auto; margin-top: 12px; }
+.net { display: block; width: 100%; height: auto; }
 .net text { font-family: inherit; }
+.net .row { cursor: pointer; }
 .notes { margin-top: 22px; max-width: 72ch; color: var(--muted); font-size: 15px; }
 .notes p { margin: 0 0 8px; }
-.key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; white-space: nowrap; }
-.key i { display: inline-block; width: 22px; height: 3px; border-radius: 2px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 </head>
@@ -81,7 +97,7 @@ canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
   <h1>Inside two evolved robots</h1>
   <p class="lead">Both robots have the same body, the same sensors and the same maze. One was evolved by
     <strong>rewarding new places</strong>, the other by <strong>rewarding getting close to the exit</strong>.
-    Press play to watch where each one goes and which parts of its network fire as it steers.</p>
+    Press play to watch each robot move and its network decide where to go.</p>
 
   <div class="transport" role="group" aria-label="Playback">
     <button id="play" class="primary" type="button">Play</button>
@@ -91,24 +107,36 @@ canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
       <input id="scrub" type="range" min="0" value="0" aria-label="Timestep">
       <span class="count" id="count"></span>
     </div>
-    <label class="speed">Speed
+    <label class="speed" for="speed">Speed
       <select id="speed">
-        <option value="10">10 steps/s</option>
-        <option value="30" selected>30 steps/s</option>
-        <option value="60">60 steps/s</option>
+        <option value="5">5 steps/s</option>
+        <option value="15" selected>15 steps/s</option>
+        <option value="40">40 steps/s</option>
       </select>
     </label>
   </div>
 
+  <section class="howto" aria-label="How to read the network">
+    <p>Every step, the robot’s sensor readings flow through its network from left to right: <strong>sensors</strong>,
+      then <strong>hidden neurons</strong>, then two <strong>outputs</strong> that nudge its steering and speed. Then it moves,
+      senses again, and the network runs again. Point at a sensor to see it on the maze.</p>
+    <div class="keys">
+      <span class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--pos)" stroke="var(--muted)"/></svg>firing strongly</span>
+      <span class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)"/></svg>quiet</span>
+      <span class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--pos)" stroke-width="4" stroke-linecap="round"/></svg>signal pushing the next neuron up</span>
+      <span class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--neg)" stroke-width="4" stroke-linecap="round"/></svg>pushing it down</span>
+      <span class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--muted)" stroke-width="1" stroke-linecap="round"/></svg>thicker line = more signal right now</span>
+      <span class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--exit)"/></svg>the exit is in this direction</span>
+    </div>
+  </section>
+
   <div class="robots" id="robots"></div>
 
   <div class="notes">
-    <p><span class="key"><i style="background:var(--pos)"></i>positive connection</span>
-       <span class="key"><i style="background:var(--neg)"></i>negative connection</span><br>
-       Thicker lines are stronger connections; brighter lines are carrying more signal right now.</p>
-    <p>Each network has 10 inputs, 10 hidden neurons and 2 outputs. Wall sensors read 1 when no wall is within
-      100 units and fall towards 0 as a wall gets closer. Only the 24 strongest sensor connections are drawn;
-      the 100 memory connections between hidden neurons are not.</p>
+    <p>Wall sensors send a stronger signal the more open space they see: a sensor that sees no wall within 100 units
+      fires fully, and one touching a wall goes quiet. Each network has 10 inputs, 10 hidden neurons and 2 outputs; all
+      120 forward connections are drawn, but not the 100 connections that give the hidden neurons their memory of the
+      previous step.</p>
     <p id="source"></p>
   </div>
 </main>
@@ -118,20 +146,19 @@ const DATA = __DATA__;
 
 const RF_ANGLES = [-90, -45, 0, 45, 90, -180];
 const RADAR_MID = [0, 90, 180, 270];
-const IN_NAMES = ['left', 'front-left', 'ahead', 'front-right', 'right', 'behind', 'ahead', 'right', 'behind', 'left'];
+const RF_NAMES = ['left', 'front-left', 'ahead', 'front-right', 'right', 'behind'];
+const RADAR_NAMES = ['ahead', 'right', 'behind', 'left'];
 const SVGNS = 'http://www.w3.org/2000/svg';
-const TOP_INPUT_EDGES = 24;
 
 const maze = DATA.maze;
 const nFrames = Math.max(...DATA.robots.map(r => r.frames.x.length));
-let frame = 0, playing = false, speed = 30, acc = 0, last = 0;
+let frame = 0, playing = false, speed = 15, acc = 0, last = 0;
 let colors = {};
 
 function readColors() {
   const s = getComputedStyle(document.documentElement);
-  for (const k of ['surface', 'ink', 'muted', 'line', 'wall', 'pos', 'neg', 'novelty', 'fitness', 'floor', 'floor-grid', 'wall-side', 'wall-hi', 'exit', 'shadow']) {
+  for (const k of ['surface', 'ink', 'muted', 'line', 'wall', 'pos', 'neg', 'novelty', 'fitness', 'floor', 'floor-grid', 'wall-side', 'wall-hi', 'exit', 'shadow'])
     colors[k] = s.getPropertyValue('--' + k).trim();
-  }
 }
 const robotColor = r => (r.method === 'novelty' ? 'novelty' : 'fitness');
 
@@ -141,105 +168,116 @@ function el(tag, attrs, parent) {
   if (parent) parent.appendChild(e);
   return e;
 }
+function txt(parent, x, y, s, attrs = {}) {
+  const t = el('text', Object.assign({ x, y, 'font-size': 13, fill: 'var(--ink)' }, attrs), parent);
+  t.textContent = s;
+  return t;
+}
 
-/* ---------- layout of each robot panel ---------- */
-const panels = DATA.robots.map((r, idx) => {
+/* ---------- one card per robot: maze on the left, network on the right ---------- */
+const panels = DATA.robots.map(r => {
   const box = document.createElement('section');
   box.className = 'robot';
   box.setAttribute('aria-label', r.label + ' robot');
   box.innerHTML = `<h2><span class="swatch" style="background:var(--${robotColor(r)})"></span>${r.label}</h2>
-    <p class="status" aria-live="off"></p>`;
+    <p class="status" aria-live="off"></p><div class="body"></div>`;
+  const body = box.querySelector('.body');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', `Maze with the ${r.label.toLowerCase()} robot’s path`);
-  box.appendChild(canvas);
-  const svg = buildNetwork(r, box);
+  body.appendChild(canvas);
+  const p = { r, box, canvas, status: box.querySelector('.status'), hi: null };
+  p.net = buildNetwork(p, body);
   document.getElementById('robots').appendChild(box);
-  return { r, box, canvas, svg, status: box.querySelector('.status') };
+  return p;
 });
 
-function buildNetwork(r, box) {
-  const svg = el('svg', { viewBox: '0 0 500 334', class: 'net', role: 'img',
-    'aria-label': `Network of the ${r.label.toLowerCase()} robot` }, box);
-  const inY = [58, 84, 110, 136, 162, 188, 236, 262, 288, 314];
-  const hidY = Array.from({ length: 10 }, (_, i) => 58 + i * (256 / 9));
-  const outY = [158, 238];
-  const X = { in: 120, hid: 262, out: 392 };
-  const head = (x, y, t, anchor) => { const e = el('text', { x, y, 'font-size': 13, 'font-weight': 700, 'text-anchor': anchor || 'middle', fill: 'var(--ink)' }, svg); e.textContent = t; };
-  head(X.in, 18, 'Sensors');
-  head(X.hid, 18, 'Hidden neurons');
-  head(X.out, 18, 'Outputs');
-  const group = (y, t) => { const e = el('text', { x: X.in - 16, y, 'font-size': 12, 'text-anchor': 'end', fill: 'var(--muted)', 'font-style': 'italic' }, svg); e.textContent = t; };
-  group(40, 'Wall distance');
-  group(218, 'Exit direction');
+function buildNetwork(p, parent) {
+  const r = p.r, W = r.weights;
+  const svg = el('svg', { viewBox: '0 0 598 392', class: 'net', role: 'img', 'aria-label': `Network of the ${r.label.toLowerCase()} robot` }, parent);
+  const X = { in: 170, hid: 322, out: 436 };
+  const inY = [72, 100, 128, 156, 184, 212, 272, 300, 328, 356];
+  const hidY = Array.from({ length: 10 }, (_, i) => 72 + i * (284 / 9));
+  const outY = [150, 284];
 
-  const W = r.weights;
+  txt(svg, 100, 22, 'Sensors', { 'font-weight': 700, 'text-anchor': 'middle' });
+  txt(svg, X.hid, 22, 'Hidden neurons', { 'font-weight': 700, 'text-anchor': 'middle' });
+  txt(svg, X.hid, 38, 'with memory of the last step', { 'font-size': 11.5, fill: 'var(--muted)', 'text-anchor': 'middle' });
+  txt(svg, 492, 22, 'Outputs', { 'font-weight': 700, 'text-anchor': 'middle' });
+  txt(svg, 6, 52, 'Wall sensors: open space (units)', { 'font-size': 12, fill: 'var(--muted)', 'font-style': 'italic' });
+  txt(svg, 6, 248, 'Exit direction (radar)', { 'font-size': 12, fill: 'var(--muted)', 'font-style': 'italic' });
+
+  // connections: a faint fixed line for every connection, with a live line on top
+  const base = el('g', {}, svg), live = el('g', {}, svg);
   const edges = [];
-  const inEdges = [];
-  W.w_in.forEach((row, h) => row.forEach((w, i) => inEdges.push({ w, i, h })));
-  inEdges.sort((a, b) => Math.abs(b.w) - Math.abs(a.w));
-  const maxIn = Math.abs(inEdges[0].w) || 1;
-  const gEdges = el('g', {}, svg);
-  inEdges.slice(0, TOP_INPUT_EDGES).forEach(e => {
-    const line = el('line', { x1: X.in + 9, y1: inY[e.i], x2: X.hid - 9, y2: hidY[e.h],
-      stroke: e.w > 0 ? 'var(--pos)' : 'var(--neg)', 'stroke-width': (0.6 + 3.4 * Math.abs(e.w) / maxIn).toFixed(2),
-      'stroke-linecap': 'round' }, gEdges);
-    edges.push({ line, kind: 'in', src: e.i, w: e.w, scale: maxIn });
-  });
+  const maxIn = Math.max(...W.w_in.flat().map(Math.abs)) || 1;
   const maxOut = Math.max(...W.w_out.flat().map(Math.abs)) || 1;
-  W.w_out.forEach((row, o) => row.forEach((w, h) => {
-    const line = el('line', { x1: X.hid + 9, y1: hidY[h], x2: X.out - 9, y2: outY[o],
-      stroke: w > 0 ? 'var(--pos)' : 'var(--neg)', 'stroke-width': (0.6 + 3.4 * Math.abs(w) / maxOut).toFixed(2),
-      'stroke-linecap': 'round' }, gEdges);
-    edges.push({ line, kind: 'out', src: h, w, scale: maxOut });
-  }));
+  const addEdge = (x1, y1, x2, y2, kind, src, w, scale) => {
+    el('line', { x1, y1, x2, y2, stroke: 'var(--line)', 'stroke-width': 0.6 }, base);
+    const line = el('line', { x1, y1, x2, y2, 'stroke-linecap': 'round', 'stroke-opacity': 0 }, live);
+    edges.push({ line, kind, src, w, scale });
+  };
+  W.w_in.forEach((row, h) => row.forEach((w, i) => addEdge(X.in + 9, inY[i], X.hid - 9, hidY[h], 'in', i, w, maxIn)));
+  W.w_out.forEach((row, o) => row.forEach((w, h) => addEdge(X.hid + 9, hidY[h], X.out - 11, outY[o], 'out', h, w, maxOut)));
 
-  const nodes = { in: [], hid: [], out: [] };
+  // sensor rows (point at one to see it on the maze)
+  const inNodes = [], readings = [];
   inY.forEach((y, i) => {
-    nodes.in.push(el('circle', { cx: X.in, cy: y, r: 8, stroke: 'var(--muted)', 'stroke-width': 1 }, svg));
-    const t = el('text', { x: X.in - 16, y: y + 4, 'font-size': 12.5, 'text-anchor': 'end', fill: 'var(--ink)' }, svg);
-    t.textContent = IN_NAMES[i];
+    const g = el('g', { class: 'row', tabindex: 0 }, svg);
+    el('rect', { x: 0, y: y - 13, width: X.in + 12, height: 26, fill: 'transparent' }, g);
+    if (i < 6) {
+      readings.push(txt(g, 44, y + 4, '', { 'text-anchor': 'end', 'font-size': 12.5, fill: 'var(--muted)', 'font-variant-numeric': 'tabular-nums' }));
+      txt(g, 54, y + 4, RF_NAMES[i], { 'font-size': 13 });
+    } else txt(g, 54, y + 4, RADAR_NAMES[i - 6], { 'font-size': 13 });
+    inNodes.push(el('circle', { cx: X.in, cy: y, r: 8, stroke: 'var(--muted)', 'stroke-width': 1 }, g));
+    const on = () => { p.hi = i; drawMaze(p); }, off = () => { if (p.hi === i) { p.hi = null; drawMaze(p); } };
+    g.addEventListener('pointerenter', on); g.addEventListener('pointerleave', off);
+    g.addEventListener('focus', on); g.addEventListener('blur', off);
   });
-  hidY.forEach(y => nodes.hid.push(el('circle', { cx: X.hid, cy: y, r: 8, stroke: 'var(--muted)', 'stroke-width': 1 }, svg)));
-  const outText = [];
-  ['Steer', 'Speed'].forEach((name, o) => {
-    nodes.out.push(el('circle', { cx: X.out, cy: outY[o], r: 10, stroke: 'var(--muted)', 'stroke-width': 1 }, svg));
-    const t = el('text', { x: X.out + 18, y: outY[o] - 2, 'font-size': 13, 'font-weight': 700, fill: 'var(--ink)' }, svg);
-    t.textContent = name;
-    outText.push(el('text', { x: X.out + 18, y: outY[o] + 15, 'font-size': 12.5, fill: 'var(--muted)' }, svg));
+  const hidNodes = hidY.map(y => el('circle', { cx: X.hid, cy: y, r: 8, stroke: 'var(--muted)', 'stroke-width': 1 }, svg));
+
+  // outputs: a node and a gauge with what it is doing now
+  const outs = ['Steer', 'Speed'].map((name, o) => {
+    const y = outY[o], gx = 454, gw = 112;
+    const node = el('circle', { cx: X.out, cy: y, r: 10, stroke: 'var(--muted)', 'stroke-width': 1 }, svg);
+    txt(svg, gx, y - 16, name, { 'font-weight': 700 });
+    el('rect', { x: gx, y: y - 5, width: gw, height: 10, rx: 5, fill: 'var(--floor)', stroke: 'var(--line)' }, svg);
+    const fill = el('rect', { x: gx + gw / 2, y: y - 5, width: 0, height: 10, rx: 5, fill: 'var(--ink)' }, svg);
+    el('line', { x1: gx + gw / 2, y1: y - 9, x2: gx + gw / 2, y2: y + 9, stroke: 'var(--muted)', 'stroke-width': 1 }, svg);
+    txt(svg, gx, y + 22, o === 0 ? 'left' : 'slower', { 'font-size': 11, fill: 'var(--muted)' });
+    txt(svg, gx + gw, y + 22, o === 0 ? 'right' : 'faster', { 'font-size': 11, fill: 'var(--muted)', 'text-anchor': 'end' });
+    const now = txt(svg, gx, y + 40, '', { 'font-size': 12, fill: 'var(--ink)' });
+    return { node, fill, now, gx, gw };
   });
-  return { edges, nodes, outText };
+  return { edges, inNodes, readings, hidNodes, outs };
 }
 
-/* ---------- drawing ---------- */
-const xs = maze.walls.flatMap(w => [w[0], w[2]]), ys = maze.walls.flatMap(w => [w[1], w[3]]);
+/* ---------- maze ---------- */
 function hull(pts) {
   pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
   const lower = [], upper = [];
-  for (const p of pts) { while (lower.length >= 2 && cross(lower.at(-2), lower.at(-1), p) <= 0) lower.pop(); lower.push(p); }
-  for (const p of pts.slice().reverse()) { while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), p) <= 0) upper.pop(); upper.push(p); }
+  for (const q of pts) { while (lower.length >= 2 && cross(lower.at(-2), lower.at(-1), q) <= 0) lower.pop(); lower.push(q); }
+  for (const q of pts.slice().reverse()) { while (upper.length >= 2 && cross(upper.at(-2), upper.at(-1), q) <= 0) upper.pop(); upper.push(q); }
   return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
 const floorOutline = hull(maze.walls.flatMap(w => [[w[0], w[1]], [w[2], w[3]]]));
+const xs = maze.walls.flatMap(w => [w[0], w[2]]), ys = maze.walls.flatMap(w => [w[1], w[3]]);
 const bounds = { x0: Math.min(...xs) - 6, x1: Math.max(...xs) + 6, y0: Math.min(...ys) - 6, y1: Math.max(...ys) + 6 };
 
 function drawMaze(p) {
   const c = p.canvas, r = p.r, f = r.frames;
-  const cssW = c.clientWidth || 400;
-  const aspect = (bounds.y1 - bounds.y0) / (bounds.x1 - bounds.x0);
-  const dpr = window.devicePixelRatio || 1;
-  const cssH = cssW * aspect;
+  const cssW = c.clientWidth || 400, dpr = window.devicePixelRatio || 1;
+  const cssH = cssW * (bounds.y1 - bounds.y0) / (bounds.x1 - bounds.x0);
   if (c.width !== Math.round(cssW * dpr)) { c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr); }
   const ctx = c.getContext('2d');
-  const s = (c.width / (bounds.x1 - bounds.x0));
+  const s = c.width / (bounds.x1 - bounds.x0);
   const P = (x, y) => [(x - bounds.x0) * s, (y - bounds.y0) * s];
   const i = Math.min(frame, f.x.length - 1);
   const col = colors[robotColor(r)];
 
   ctx.fillStyle = colors.surface; ctx.fillRect(0, 0, c.width, c.height);
-
-  // floor, with a faint 20-unit grid
+  // floor with a faint 20-unit grid
   ctx.save();
   ctx.beginPath(); floorOutline.forEach((q, k) => { const [a, b] = P(q[0], q[1]); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath();
   ctx.fillStyle = colors.floor; ctx.fill(); ctx.clip();
@@ -247,65 +285,59 @@ function drawMaze(p) {
   for (let g = Math.ceil(bounds.x0 / 20) * 20; g < bounds.x1; g += 20) { const [a] = P(g, 0); ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, c.height); ctx.stroke(); }
   for (let g = Math.ceil(bounds.y0 / 20) * 20; g < bounds.y1; g += 20) { const [, b] = P(0, g); ctx.beginPath(); ctx.moveTo(0, b); ctx.lineTo(c.width, b); ctx.stroke(); }
   ctx.restore();
-
-  // exit: a soft glow, then a solid disc the size of the 5-unit target
+  // exit
   const [gx, gy] = P(...maze.goal);
   const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, 24 * s);
   glow.addColorStop(0, colors.exit); glow.addColorStop(1, 'transparent');
   ctx.globalAlpha = 0.45; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(gx, gy, 24 * s, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   ctx.beginPath(); ctx.arc(gx, gy, 5 * s, 0, Math.PI * 2); ctx.fillStyle = colors.exit; ctx.fill();
-  ctx.fillStyle = colors.ink; ctx.font = `${700} ${12 * dpr}px Atkinson Hyperlegible, system-ui, sans-serif`;
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillText('Exit', gx + 9 * s, gy);
-
+  ctx.fillStyle = colors.ink; ctx.font = `700 ${12 * dpr}px Atkinson Hyperlegible, system-ui, sans-serif`;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Exit', gx + 9 * s, gy);
   // start
   const [sx, sy] = P(...maze.start);
   ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.lineWidth = 1 * dpr; ctx.strokeStyle = colors.muted;
   ctx.beginPath(); ctx.arc(sx, sy, 8 * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-
   // trail
   ctx.beginPath();
   for (let k = 0; k <= i; k++) { const [x, y] = P(f.x[k], f.y[k]); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
   ctx.strokeStyle = col; ctx.globalAlpha = 0.5; ctx.lineWidth = 2.2 * dpr; ctx.lineJoin = 'round'; ctx.stroke(); ctx.globalAlpha = 1;
-
-  // walls, drawn as raised blocks: shadow and side, then the top, then a thin highlight.
-  // (In the simulation walls are thin lines; the thickness here is only for looks.)
+  // raised walls (thickness is only for looks; in the simulation walls are thin lines)
   const wallW = Math.max(4 * s, 4 * dpr), lift = Math.max(1.6 * s, 2 * dpr);
   const strokeWalls = (dy, width, color) => {
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
     for (const w of maze.walls) { const [a, b] = P(w[0], w[1]), [cc, d] = P(w[2], w[3]); ctx.beginPath(); ctx.moveTo(a, b + dy); ctx.lineTo(cc, d + dy); ctx.stroke(); }
   };
-  ctx.save();
-  ctx.shadowColor = colors.shadow; ctx.shadowBlur = 7 * dpr; ctx.shadowOffsetY = 3 * dpr;
-  strokeWalls(lift, wallW, colors['wall-side']);
-  ctx.restore();
+  ctx.save(); ctx.shadowColor = colors.shadow; ctx.shadowBlur = 7 * dpr; ctx.shadowOffsetY = 3 * dpr;
+  strokeWalls(lift, wallW, colors['wall-side']); ctx.restore();
   strokeWalls(0, wallW, colors.wall);
   strokeWalls(-wallW * 0.22, Math.max(1, wallW * 0.18), colors['wall-hi']);
 
-  // radar slice and rangefinders
+  // radar slice (purple, like the exit) and the six rangefinders
   const x = f.x[i], y = f.y[i], h = f.h[i], inp = f.inp[i];
   const [rx, ry] = P(x, y);
   const slice = inp.slice(6).findIndex(v => v > 0.5);
-  if (slice >= 0) {
-    const mid = (h + RADAR_MID[slice]) * Math.PI / 180;
+  const drawSlice = (k, outline) => {
+    const mid = (h + RADAR_MID[k]) * Math.PI / 180;
     ctx.beginPath(); ctx.moveTo(rx, ry); ctx.arc(rx, ry, 38 * s, mid - Math.PI / 4, mid + Math.PI / 4); ctx.closePath();
-    ctx.fillStyle = col; ctx.globalAlpha = 0.14; ctx.fill(); ctx.globalAlpha = 1;
-  }
+    if (outline) { ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.5 * dpr; ctx.stroke(); ctx.setLineDash([]); }
+    else { ctx.fillStyle = colors.exit; ctx.globalAlpha = 0.22; ctx.fill(); ctx.globalAlpha = 1; }
+  };
+  if (slice >= 0) drawSlice(slice, false);
+  if (p.hi !== null && p.hi >= 6) drawSlice(p.hi - 6, true);
   RF_ANGLES.forEach((a, k) => {
     const d = inp[k] * DATA.rf_range, t = (h + a) * Math.PI / 180;
     const [ex, ey] = P(x + Math.cos(t) * d, y + Math.sin(t) * d);
+    const hot = p.hi === k;
     ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(ex, ey);
-    ctx.strokeStyle = colors.muted; ctx.globalAlpha = 0.7; ctx.lineWidth = 1 * dpr; ctx.stroke(); ctx.globalAlpha = 1;
-    if (inp[k] < 0.999) { ctx.beginPath(); ctx.arc(ex, ey, 2.2 * dpr, 0, Math.PI * 2); ctx.fillStyle = colors.muted; ctx.fill(); }
+    ctx.strokeStyle = hot ? colors.ink : colors.muted; ctx.globalAlpha = hot ? 1 : 0.7; ctx.lineWidth = (hot ? 2.5 : 1) * dpr; ctx.stroke(); ctx.globalAlpha = 1;
+    if (inp[k] < 0.999) { ctx.beginPath(); ctx.arc(ex, ey, (hot ? 3.5 : 2.2) * dpr, 0, Math.PI * 2); ctx.fillStyle = hot ? colors.ink : colors.muted; ctx.fill(); }
   });
-
   // robot
   ctx.beginPath(); ctx.arc(rx, ry, 8 * s, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
   const t = h * Math.PI / 180;
   ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + Math.cos(t) * 8 * s, ry + Math.sin(t) * 8 * s);
   ctx.strokeStyle = colors.surface; ctx.lineWidth = 2 * dpr; ctx.stroke();
 
-  // status
   const dist = Math.hypot(x - maze.goal[0], y - maze.goal[1]);
   if (r.reached && r.solved_step !== null && i >= r.solved_step) {
     p.status.textContent = `Reached the exit at step ${r.solved_step}`;
@@ -316,27 +348,42 @@ function drawMaze(p) {
   }
 }
 
+/* ---------- network ---------- */
 function drawNetwork(p) {
-  const f = p.r.frames, i = Math.min(frame, f.x.length - 1);
+  const f = p.r.frames, n = f.x.length, i = Math.min(frame, n - 1);
   const inp = f.inp[i], hid = f.hid[i], out = f.out[i];
-  const { edges, nodes, outText } = p.svg;
-  edges.forEach(e => {
-    const a = e.kind === 'in' ? inp[e.src] : hid[e.src];
-    const signal = Math.min(1, Math.abs(e.w * a) / (0.5 * e.scale));
-    e.line.setAttribute('stroke-opacity', (0.1 + 0.9 * signal).toFixed(2));
+  const N = p.net;
+  N.edges.forEach(e => {
+    const signal = e.w * (e.kind === 'in' ? inp[e.src] : hid[e.src]);
+    const s = Math.min(1, Math.abs(signal) / (0.7 * e.scale));
+    e.line.setAttribute('stroke', signal >= 0 ? 'var(--pos)' : 'var(--neg)');
+    e.line.setAttribute('stroke-width', (0.5 + 3.5 * s).toFixed(2));
+    e.line.setAttribute('stroke-opacity', s < 0.06 ? 0 : (0.2 + 0.8 * s).toFixed(2));
   });
-  nodes.in.forEach((n, k) => { n.setAttribute('fill', 'var(--ink)'); n.setAttribute('fill-opacity', inp[k].toFixed(2)); });
-  nodes.hid.forEach((n, k) => {
-    n.setAttribute('fill', hid[k] >= 0 ? 'var(--pos)' : 'var(--neg)');
-    n.setAttribute('fill-opacity', Math.abs(hid[k]).toFixed(2));
+  N.inNodes.forEach((c, k) => {
+    c.setAttribute('fill', k < 6 ? 'var(--pos)' : 'var(--exit)');
+    c.setAttribute('fill-opacity', inp[k].toFixed(2));
   });
-  const steer = out[0] - 0.5, sp = out[1] - 0.5;
-  [steer, sp].forEach((v, o) => {
-    nodes.out[o].setAttribute('fill', v >= 0 ? 'var(--pos)' : 'var(--neg)');
-    nodes.out[o].setAttribute('fill-opacity', Math.min(1, Math.abs(v) * 2).toFixed(2));
+  N.readings.forEach((t, k) => { t.textContent = inp[k] >= 0.999 ? '100+' : String(Math.round(inp[k] * 100)); });
+  N.hidNodes.forEach((c, k) => {
+    c.setAttribute('fill', hid[k] >= 0 ? 'var(--pos)' : 'var(--neg)');
+    c.setAttribute('fill-opacity', Math.abs(hid[k]).toFixed(2));
   });
-  outText[0].textContent = `${steer >= 0 ? 'right' : 'left'} ${Math.abs(steer).toFixed(2)}`;
-  outText[1].textContent = `${sp >= 0 ? 'faster' : 'slower'} ${Math.abs(sp).toFixed(2)}`;
+  // what the robot is actually doing now (from its next move), to compare with the nudges
+  const j = Math.min(i, n - 2);
+  const turn = ((f.h[j + 1] - f.h[j] + 540) % 360) - 180;
+  const moved = Math.hypot(f.x[j + 1] - f.x[j], f.y[j + 1] - f.y[j]);
+  const stopped = p.r.reached && p.r.solved_step !== null && i >= p.r.solved_step;
+  [out[0] - 0.5, out[1] - 0.5].forEach((v, o) => {
+    const g = N.outs[o], w = Math.abs(v) * g.gw;   // v is between -0.5 and 0.5
+    g.node.setAttribute('fill', v >= 0 ? 'var(--pos)' : 'var(--neg)');
+    g.node.setAttribute('fill-opacity', Math.min(1, Math.abs(v) * 2).toFixed(2));
+    g.fill.setAttribute('x', (v >= 0 ? g.gx + g.gw / 2 : g.gx + g.gw / 2 - w).toFixed(1));
+    g.fill.setAttribute('width', w.toFixed(1));
+  });
+  N.outs[0].now.textContent = stopped ? 'stopped at the exit'
+    : Math.abs(turn) < 0.05 ? 'now going straight' : `now ${Math.abs(turn).toFixed(1)}°/step ${turn > 0 ? 'right' : 'left'}`;
+  N.outs[1].now.textContent = stopped ? '' : moved < 0.01 ? 'now blocked by a wall' : `now ${moved.toFixed(1)} units/step`;
 }
 
 function render() {
@@ -359,8 +406,8 @@ function setPlaying(on) {
 function tick(now) {
   if (!playing) return;
   acc += (now - last) / 1000 * speed; last = now;
-  const n = Math.floor(acc);
-  if (n > 0) { acc -= n; frame = Math.min(nFrames - 1, frame + n); render(); }
+  const k = Math.floor(acc);
+  if (k > 0) { acc -= k; frame = Math.min(nFrames - 1, frame + k); render(); }
   if (frame >= nFrames - 1) { setPlaying(false); return; }
   requestAnimationFrame(tick);
 }
@@ -381,10 +428,10 @@ document.getElementById('source').textContent =
   `Robots shown: ${src.join(' and ')}, on the ${maze.name} maze from Lehman and Stanley (2011). Inspired by a maze-solving network viewer shared on Reddit.`;
 
 readColors();
-const mq = window.matchMedia('(prefers-color-scheme: dark)');
-mq.addEventListener('change', () => { readColors(); render(); });
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); render(); });
 new MutationObserver(() => { readColors(); render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 window.addEventListener('resize', render);
+if (document.fonts) document.fonts.ready.then(render);
 render();
 </script>
 </body>
