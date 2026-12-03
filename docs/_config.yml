@@ -1,0 +1,10 @@
+# Project page for "Searching without a goal".
+# Use the same theme as your Project I portfolio: open your portfolio repo's _config.yml
+# and copy its `theme:` or `remote_theme:` line here, replacing the one below.
+theme: minima
+
+title: Searching without a goal
+description: Replicating novelty search in deceptive mazes (DCS 340, Project III)
+
+# Folders Jekyll should copy as they are, without processing.
+include: [viewer, figures]

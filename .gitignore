@@ -1,0 +1,7 @@
+.venv/
+results*/
+smoke*/
+/figures*/
+__pycache__/
+*.pyc
+.DS_Store
