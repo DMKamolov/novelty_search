@@ -3,7 +3,7 @@
 <!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
 A replication of Lehman and Stanley's (2011) novelty search experiment. A simulated robot has to find the exit of a maze, and its brain is evolved in three ways: by rewarding robots that end close to the exit, by rewarding robots that end somewhere new, and by picking parents at random. The question is which one escapes the traps.
 
-**[Project page](https://dmkamolov.github.io/novelty_search/)** · **[Maze playground](https://dmkamolov.github.io/novelty_search/playground/)** (edit the walls and race the methods in your browser) · **[Network viewer](https://dmkamolov.github.io/novelty_search/viewer/)**
+**[Maze playground](https://dmkamolov.github.io/novelty_search/playground/)** (edit the walls and race the methods in your browser) · **[Network viewer](https://dmkamolov.github.io/novelty_search/viewer/)**
 
 ## Motivation
 
