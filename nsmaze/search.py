@@ -24,7 +24,7 @@ class Config:
     seed: int = 0
     pop_size: int = 250             # Lehman & Stanley; Gomes et al. used 200
     max_evals: int = 100_000        # paper went to 250,000
-    sensors: str = "fixed"          # "fixed" (as described) or "original" (C++ quirks)
+    sensors: str = "fixed"          # "fixed" (as described), "noradar" (no exit sense) or "original" (C++ quirks)
     distance: str = "original"      # "original" = mean |dx|,|dy| as in the C++; or "euclidean"
     # GA (Gomes et al.: tournament, elite of 5, per-gene Gaussian mutation, no crossover)
     elite: int = 5

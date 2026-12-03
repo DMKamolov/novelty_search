@@ -69,11 +69,24 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; white-space: nowrap; }
 label.speed { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
 
-.howto { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
-.howto p { margin: 0 0 10px; max-width: 80ch; }
-.keys { display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--muted); font-size: 15px; }
-.key { display: inline-flex; align-items: center; gap: 8px; }
+.howto {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px;
+  display: grid; grid-template-columns: 1fr; gap: 14px 28px; align-items: start;
+}
+@media (min-width: 880px) { .howto { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+.howto h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.flow li { display: flex; align-items: center; gap: 6px; }
+.flow li + li::before { content: "→"; color: var(--muted); font-weight: 700; }
+.step { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; line-height: 1.25; }
+.step b { display: block; font-size: 15px; }
+.step span { font-size: 13px; color: var(--muted); }
+.repeat { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; }
+.keys ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.key { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
 .key svg { flex: none; }
+@media (max-width: 480px) { .keys { grid-template-columns: 1fr; gap: 10px; } }
 
 .robots { display: grid; gap: 18px; }
 .robot { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px 14px; min-width: 0; }
@@ -94,8 +107,8 @@ canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
 </head>
 <body>
 <main>
-  <h1>Novelty and Fitness-based search visualization via hard-maze</h1>
-  <p class="lead">One was evolved by
+  <h1>Inside two evolved robots</h1>
+  <p class="lead">Both robots have the same body, the same sensors and the same maze. One was evolved by
     <strong>rewarding new places</strong>, the other by <strong>rewarding getting close to the exit</strong>.
     Press play to watch each robot move and its network decide where to go.</p>
 
@@ -117,16 +130,33 @@ canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
   </div>
 
   <section class="howto" aria-label="How to read the network">
-    <p>Every step, the robot’s sensor readings flow through its network from left to right: <strong>sensors</strong>,
-      then <strong>hidden neurons</strong>, then two <strong>outputs</strong> that nudge its steering and speed. Then it moves,
-      senses again, and the network runs again. Point at a sensor to see it on the maze.</p>
+    <div>
+      <h2>Each step</h2>
+      <ol class="flow">
+        <li><div class="step"><b>Sensors</b><span>walls, exit direction</span></div></li>
+        <li><div class="step"><b>Hidden neurons</b><span>combine readings</span></div></li>
+        <li><div class="step"><b>Outputs</b><span>nudge steer, speed</span></div></li>
+        <li><div class="step"><b>Robot moves</b><span>then repeat</span></div></li>
+      </ol>
+      <p class="repeat">Point at a sensor to see it on the maze.</p>
+    </div>
     <div class="keys">
-      <span class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--pos)" stroke="var(--muted)"/></svg>firing strongly</span>
-      <span class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)"/></svg>quiet</span>
-      <span class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--pos)" stroke-width="4" stroke-linecap="round"/></svg>signal pushing the next neuron up</span>
-      <span class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--neg)" stroke-width="4" stroke-linecap="round"/></svg>pushing it down</span>
-      <span class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--muted)" stroke-width="1" stroke-linecap="round"/></svg>thicker line = more signal right now</span>
-      <span class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--exit)"/></svg>the exit is in this direction</span>
+      <div>
+        <h2>Circles</h2>
+        <ul>
+          <li class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--pos)" stroke="var(--muted)"/></svg>firing strongly</li>
+          <li class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="var(--muted)"/></svg>quiet</li>
+          <li class="key"><svg width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="var(--exit)"/></svg>exit is this way</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Lines</h2>
+        <ul>
+          <li class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--pos)" stroke-width="4" stroke-linecap="round"/></svg>pushes next neuron up</li>
+          <li class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="5" x2="28" y2="5" stroke="var(--neg)" stroke-width="4" stroke-linecap="round"/></svg>pushes it down</li>
+          <li class="key"><svg width="30" height="10" aria-hidden="true"><line x1="2" y1="7" x2="28" y2="7" stroke="var(--muted)" stroke-width="1" stroke-linecap="round"/><line x1="2" y1="3" x2="28" y2="3" stroke="var(--muted)" stroke-width="3" stroke-linecap="round"/></svg>thicker = more signal</li>
+        </ul>
+      </div>
     </div>
   </section>
 

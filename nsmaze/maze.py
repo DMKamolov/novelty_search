@@ -3,12 +3,14 @@
 The whole population is simulated at once with numpy, one timestep for all robots
 together, so a generation of 250 robots runs in a fraction of a second.
 
-Two sensor modes:
+Three sensor modes:
   "fixed"    - what the papers describe: 6 rangefinders + 4 radar quadrants.
+  "noradar"  - same as "fixed" but the four radar inputs always read 0, so the robot
+               has no sense of where the exit is (only the walls).
   "original" - what the released C++ actually does: the radar values overwrite the
                rear rangefinder, the 10th input is never set (we use 0), and the
                radar angle range means the front radar never fires.
-Everything else (physics, limits, sensor ranges, goal radius) is identical in both.
+Everything else (physics, limits, sensor ranges, goal radius) is identical in all three.
 """
 from dataclasses import dataclass
 from pathlib import Path
@@ -109,6 +111,8 @@ def _wall_distance(px, py, walls):
 def sensor_inputs(x, y, heading, maze, mode):
     rf = _rangefinders(x, y, heading, maze.walls) / RF_RANGE
     radar = _radar(x, y, heading, maze.goal, mode)
+    if mode == "noradar":
+        radar = np.zeros_like(radar)      # the robot is blind to the exit's direction
     if mode == "original":
         # inputs[1..6] = rangefinders, then radar written to inputs[6..9]
         # (overwriting the rear rangefinder); inputs[10] is never set.
