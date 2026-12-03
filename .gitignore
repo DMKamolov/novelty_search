@@ -1,7 +1,12 @@
+# Python
+__pycache__/
+*.pyc
 .venv/
+
+# Run outputs (regenerate with the commands in README.md)
 results*/
 smoke*/
 /figures*/
-__pycache__/
-*.pyc
+
+# macOS
 .DS_Store

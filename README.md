@@ -83,6 +83,20 @@ python -m nsmaze.replay --results results_trap --maze trap --out figures_trap/vi
 `mazes/trap_maze.txt` is an example: the robot starts inside a box facing the exit,
 and the only way out is a small gap at the bottom, pointing away from it.
 
+## Maze playground (in the browser)
+
+`docs/playground/index.html` lets visitors move, draw and erase walls, then race two
+methods live in the browser. It contains a JavaScript copy of the simulator, network,
+GA and novelty archive, so it works on GitHub Pages with no Python. "Copy maze file" exports
+a maze in the same format as `mazes/*.txt`, and "Load maze file" imports one.
+
+The JavaScript copy was checked against the Python code: given the same robots, end
+positions agree to about 12 decimal places for most robots (wilder ones drift apart late in
+their run from tiny rounding differences). It uses its own random numbers, so a seed in the
+browser does not give the same run as that seed in Python. Fitness there is 400 minus the
+distance (not 300) so scores stay positive in bigger home-made mazes; selection only uses
+the ranking, so this makes no difference to the search.
+
 ## Network viewer (for the website)
 
 After the main runs, build a page that replays two evolved robots side by side, with a live

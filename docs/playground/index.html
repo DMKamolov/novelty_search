@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maze Playground</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: one wide maze editor on top, two race panels side by side below (stacked on phones).
+   Same visual language as the network viewer: plan-view maze, raised walls, glowing exit. */
+:root {
+  color-scheme: light;
+  --bg: #F2F4F6; --surface: #FFFFFF; --ink: #18212B; --muted: #5B6672; --line: #D5DBE1;
+  --wall: #2A3440; --wall-side: #0B1016; --wall-hi: #56636F; --floor: #EDF1F4; --floor-grid: #DCE3E9;
+  --exit: #7A4FD0; --shadow: rgba(16,24,32,0.32); --select: #2457C5; --warn: #A3361B;
+  --novelty: #0E8A7A; --fitness: #A8701A; --random: #6B7480; --blend: #3F6FB5;
+  --font: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #10151B; --surface: #18202A; --ink: #E6EBF0; --muted: #9AA6B2; --line: #2C3743;
+    --wall: #C9D2DB; --wall-side: #6F7B87; --wall-hi: #F2F5F8; --floor: #141C25; --floor-grid: #1E2833;
+    --exit: #B79CF5; --shadow: rgba(0,0,0,0.6); --select: #7DA2F0; --warn: #F08F6E;
+    --novelty: #3CC5B0; --fitness: #E0A64A; --random: #9AA6B2; --blend: #7FA6E8;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10151B; --surface: #18202A; --ink: #E6EBF0; --muted: #9AA6B2; --line: #2C3743;
+  --wall: #C9D2DB; --wall-side: #6F7B87; --wall-hi: #F2F5F8; --floor: #141C25; --floor-grid: #1E2833;
+  --exit: #B79CF5; --shadow: rgba(0,0,0,0.6); --select: #7DA2F0; --warn: #F08F6E;
+  --novelty: #3CC5B0; --fitness: #E0A64A; --random: #9AA6B2; --blend: #7FA6E8;
+}
+*, *::before, *::after { box-sizing: inherit; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.5; }
+main {
+  max-width: 1120px; margin: 0 auto; padding-block: 36px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 22px;
+}
+h1 { font-size: 2.2rem; line-height: 1.1; margin: 0 0 8px; text-wrap: balance; }
+h2 { font-size: 1.2rem; margin: 0; }
+.lead { margin: 0; color: var(--muted); max-width: 62ch; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.bar + .bar, .bar + canvas, canvas + .hint { margin-top: 12px; }
+.spacer { flex: 1 1 0; }
+button, select, input[type="number"], textarea {
+  font: inherit; font-size: 15px; color: var(--ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled), select:hover { border-color: var(--muted); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, canvas:focus-visible { outline: 2px solid var(--select); outline-offset: 2px; }
+button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 700; min-width: 96px; }
+.tools { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tools button { border: 0; border-radius: 0; padding: 6px 14px; }
+.tools button + button { border-left: 1px solid var(--line); }
+.tools button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 700; }
+label.field { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 15px; }
+input[type="number"] { width: 5.5em; font-variant-numeric: tabular-nums; }
+canvas { display: block; width: 100%; height: auto; border-radius: 6px; touch-action: none; }
+#editor { cursor: crosshair; }
+.hint { color: var(--muted); font-size: 15px; margin: 0; min-height: 1.5em; }
+.hint.warn { color: var(--warn); font-weight: 700; }
+.io { display: grid; gap: 8px; margin-top: 12px; }
+.io[hidden] { display: none !important; }
+textarea { width: 100%; min-height: 9em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; resize: vertical; }
+.races { display: grid; grid-template-columns: 1fr; gap: 18px; }
+@media (min-width: 820px) { .races { grid-template-columns: 1fr 1fr; } }
+.panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.panel-head select { font-weight: 700; }
+.swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+.pill { margin-left: auto; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.run { color: var(--ink); border-color: var(--muted); }
+.pill.won { background: var(--exit); border-color: var(--exit); color: var(--surface); }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.stats div { min-width: 0; }
+.stats dt { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.notes { color: var(--muted); font-size: 15px; max-width: 72ch; }
+.notes p { margin: 0 0 8px; }
+@media (max-width: 480px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } h1 { font-size: 1.8rem; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Maze playground</h1>
+    <p class="lead">Move, draw or erase walls, then race two ways of evolving a robot through your maze.</p>
+  </header>
+
+  <section class="card" aria-labelledby="edit-title">
+    <h2 id="edit-title" class="visually-hidden" hidden>Edit the maze</h2>
+    <div class="bar">
+      <div class="tools" role="group" aria-label="Editing tool">
+        <button type="button" id="tool-move" aria-pressed="true" title="Move (M)">Move</button>
+        <button type="button" id="tool-draw" aria-pressed="false" title="Draw wall (D)">Draw wall</button>
+        <button type="button" id="tool-erase" aria-pressed="false" title="Erase (E)">Erase</button>
+      </div>
+      <button type="button" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <span class="spacer"></span>
+      <label class="field" for="preset">Start from
+        <select id="preset">
+          <option value="hard">Hard maze (paper)</option>
+          <option value="medium">Medium maze (paper)</option>
+          <option value="trap">Trap</option>
+          <option value="box">Empty box</option>
+        </select>
+      </label>
+    </div>
+    <div class="bar">
+      <label class="field" for="heading">Robot starts facing
+        <select id="heading">
+          <option value="0">right</option>
+          <option value="90">down</option>
+          <option value="180">left</option>
+          <option value="270">up</option>
+        </select>
+      </label>
+      <label class="field" for="snap"><input type="checkbox" id="snap" checked> Snap to grid</label>
+      <span class="spacer"></span>
+      <button type="button" id="export">Copy maze file</button>
+      <button type="button" id="import">Load maze file</button>
+    </div>
+    <canvas id="editor" tabindex="0" role="img" aria-label="Maze editor"></canvas>
+    <p class="hint" id="hint" aria-live="polite"></p>
+    <div class="io" id="io" hidden>
+      <label for="io-text" class="field" id="io-label"></label>
+      <textarea id="io-text" spellcheck="false"></textarea>
+      <div class="bar"><button type="button" id="io-apply">Load this maze</button><button type="button" id="io-close">Close</button><span class="hint" id="io-msg"></span></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="race-title">
+    <div class="bar">
+      <h2 id="race-title">Race</h2>
+      <span class="spacer"></span>
+      <label class="field" for="budget">Budget
+        <select id="budget">
+          <option value="10000">10,000 robots</option>
+          <option value="25000">25,000 robots</option>
+          <option value="50000" selected>50,000 robots</option>
+          <option value="100000">100,000 robots</option>
+        </select>
+      </label>
+      <label class="field" for="seed">Seed <input type="number" id="seed" value="1" min="0" step="1"></label>
+      <button type="button" class="primary" id="race">Race</button>
+    </div>
+    <p class="hint" id="race-hint">Each side evolves 250 robots per generation and stops when one reaches the exit or the budget runs out.</p>
+  </section>
+
+  <div class="races" id="races"></div>
+
+  <div class="notes">
+    <p>Faint dots are where every robot so far ended up; bright dots are the latest generation. The line is the robot that ended closest to the exit, or the one that found it.</p>
+    <p>This page runs a JavaScript copy of the project’s Python simulator, with the same robot, sensors, network, genetic algorithm and novelty archive. “Copy maze file” gives a file you can save in <code>mazes/</code> and run with the Python code.</p>
+  </div>
+</main>
+
+<script>
+// ENGINE START
+// JavaScript port of nsmaze (maze.py, network.py, search.py) so evolution can run in the browser.
+// Same robot, sensors ("fixed" mode), network, GA and novelty archive as the Python code.
+function engineFactory() {
+  const RADIUS = 8, RF_RANGE = 100, MAX_SPEED = 3, MAX_ANG = 3, GOAL_R = 5, STEPS = 400;
+  const RF_ANG = [-90, -45, 0, 45, 90, -180];
+  const RF_C = RF_ANG.map(a => Math.cos(a * Math.PI / 180)), RF_S = RF_ANG.map(a => Math.sin(a * Math.PI / 180));
+  const NI = 10, NH = 10, NO = 2;
+  const NW = NH * (NI + NH) + NH + NO * NH + NO;   // 232 weights
+  const DEG = Math.PI / 180;
+
+  // Small seeded random number generator (mulberry32), so a seed gives the same run every time.
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) {
+    let u = 0;
+    while (u === 0) u = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r());
+  }
+
+  // Distance from point (px, py) to the wall segment starting at index 4*w.
+  function wallDist(wl, w, px, py) {
+    const ax = wl[4 * w], ay = wl[4 * w + 1], bx = wl[4 * w + 2], by = wl[4 * w + 3];
+    const ex = bx - ax, ey = by - ay, len2 = ex * ex + ey * ey;
+    const u = len2 > 0 ? ((px - ax) * ex + (py - ay) * ey) / len2 : -1;
+    if (u < 0 || u > 1) return Math.min(Math.hypot(px - ax, py - ay), Math.hypot(px - bx, py - by));
+    return Math.hypot(ax + u * ex - px, ay + u * ey - py);
+  }
+
+  // Same, squared (no square root): used for the collision test, which runs millions of times.
+  const R2 = RADIUS * RADIUS;
+  function wallDist2(wl, w, px, py) {
+    const ax = wl[4 * w], ay = wl[4 * w + 1], bx = wl[4 * w + 2], by = wl[4 * w + 3];
+    const ex = bx - ax, ey = by - ay, len2 = ex * ex + ey * ey;
+    const u = len2 > 0 ? ((px - ax) * ex + (py - ay) * ey) / len2 : -1;
+    if (u < 0 || u > 1) {
+      const d1 = (px - ax) * (px - ax) + (py - ay) * (py - ay), d2 = (px - bx) * (px - bx) + (py - by) * (py - by);
+      return d1 < d2 ? d1 : d2;
+    }
+    const qx = ax + u * ex - px, qy = ay + u * ey - py;
+    return qx * qx + qy * qy;
+  }
+
+  // Run n robots (weights in `genomes`, NW each) through the maze, one after another.
+  // Returns final positions, whether each reached the exit, and optionally robot 0's path.
+  function simulate(maze, genomes, n, record) {
+    const wl = maze.walls, W = wl.length / 4;
+    const gx = maze.goal[0], gy = maze.goal[1];
+    const ends = new Float64Array(n * 2), reached = new Uint8Array(n);
+    const path = record ? new Float64Array((STEPS + 1) * 2) : null;
+    const inp = new Float64Array(NI), ctx = new Float64Array(NH), nh = new Float64Array(NH);
+    for (let r = 0; r < n; r++) {
+      const o = r * NW;  // offsets: w_in, w_ctx, b_h, w_out, b_out (same order as network.py)
+      const oCtx = o + NH * NI, oBh = oCtx + NH * NH, oOut = oBh + NH, oBo = oOut + NO * NH;
+      let x = maze.start[0], y = maze.start[1], h = maze.heading, sp = 0, av = 0, done = false;
+      ctx.fill(0);
+      if (record) { path[0] = x; path[1] = y; }
+      for (let t = 0; t < STEPS; t++) {
+        if (!done) {
+          // Sense: six rangefinders (distance to nearest wall along each ray, as a fraction of 100).
+          // Ray directions come from rotating the heading, so only one cos and sin per step.
+          const ch = Math.cos(h * DEG), sh = Math.sin(h * DEG);
+          for (let k = 0; k < 6; k++) {
+            const dx = (ch * RF_C[k] - sh * RF_S[k]) * RF_RANGE, dy = (sh * RF_C[k] + ch * RF_S[k]) * RF_RANGE;
+            let best = 1;
+            for (let w = 0; w < W; w++) {
+              const ax = wl[4 * w], ay = wl[4 * w + 1], ex = wl[4 * w + 2] - ax, ey = wl[4 * w + 3] - ay;
+              const bot = ex * dy - ey * dx;
+              if (bot === 0) continue;
+              // Hit when both crossing fractions are strictly between 0 and 1 (checked without dividing).
+              const A = (ay - y) * dx - (ax - x) * dy, B = (ay - y) * ex - (ax - x) * ey;
+              if (bot > 0 ? (A > 0 && A < bot && B > 0 && B < bot) : (A < 0 && A > bot && B < 0 && B > bot)) {
+                const f = B / bot;
+                if (f < best) best = f;
+              }
+            }
+            inp[k] = best;
+          }
+          // ...and four radar slices (which 90-degree slice the exit is in).
+          let ang = (Math.atan2(gy - y, gx - x) / DEG - h) % 360;
+          if (ang < 0) ang += 360;
+          if (ang < 45) ang += 360;
+          inp[6] = ang >= 315 && ang < 405 ? 1 : 0;
+          inp[7] = ang >= 45 && ang < 135 ? 1 : 0;
+          inp[8] = ang >= 135 && ang < 225 ? 1 : 0;
+          inp[9] = ang >= 225 && ang < 315 ? 1 : 0;
+
+          // Think: Elman network, 10 tanh hidden units with memory, 2 sigmoid outputs.
+          for (let j = 0; j < NH; j++) {
+            let s = genomes[oBh + j];
+            for (let i = 0; i < NI; i++) s += genomes[o + j * NI + i] * inp[i];
+            for (let i = 0; i < NH; i++) s += genomes[oCtx + j * NH + i] * ctx[i];
+            nh[j] = Math.tanh(s);
+          }
+          ctx.set(nh);
+          let o0 = genomes[oBo], o1 = genomes[oBo + 1];
+          for (let j = 0; j < NH; j++) { o0 += genomes[oOut + j] * ctx[j]; o1 += genomes[oOut + NH + j] * ctx[j]; }
+          o0 = 1 / (1 + Math.exp(-o0)); o1 = 1 / (1 + Math.exp(-o1));
+
+          // Act: nudge turning and speed, then move unless that would put the robot inside a wall.
+          av = Math.min(MAX_ANG, Math.max(-MAX_ANG, av + (o0 - 0.5)));
+          sp = Math.min(MAX_SPEED, Math.max(-MAX_SPEED, sp + (o1 - 0.5)));
+          const nx = x + ch * sp, ny = y + sh * sp;
+          h = (h + av) % 360;
+          if (h < 0) h += 360;
+          let free = true;
+          for (let w = 0; w < W && free; w++) if (wallDist2(wl, w, nx, ny) < R2) free = false;
+          if (free) { x = nx; y = ny; }
+          if ((x - gx) * (x - gx) + (y - gy) * (y - gy) < GOAL_R * GOAL_R) done = true;
+        }
+        if (record) { path[2 * t + 2] = x; path[2 * t + 3] = y; }
+      }
+      ends[2 * r] = x; ends[2 * r + 1] = y; reached[r] = done ? 1 : 0;
+    }
+    return { ends, reached, path };
+  }
+
+  // Behaviour distance used by the original C++: mean of |dx| and |dy|.
+  const bdist = (ax, ay, bx, by) => (Math.abs(ax - bx) + Math.abs(ay - by)) / 2;
+
+  // One evolutionary run. Call next() for each generation; it returns what happened.
+  function createRun(opts) {
+    const P = Object.assign({ method: 'novelty', pop: 250, maxEvals: 50000, seed: 0, elite: 5, tournament: 3,
+      mutRate: 0.05, mutSigma: 0.5, init: 1, limit: 10, k: 15, threshold: 6, floor: 0.25, blend: 0.5 }, opts);
+    const maze = { walls: Float64Array.from(P.maze.walls.flat()), start: P.maze.start, heading: P.maze.heading, goal: P.maze.goal };
+    const r = rng(P.seed), n = P.pop;
+    let pop = new Float64Array(n * NW);
+    for (let i = 0; i < pop.length; i++) pop[i] = (r() * 2 - 1) * P.init;
+    let archive = [], threshold = P.threshold, timeOut = 0, gen = 0, finished = false;
+
+    function novelty(ends) {
+      const pool = [];
+      for (let i = 0; i < n; i++) pool.push([ends[2 * i], ends[2 * i + 1]]);
+      for (const a of archive) pool.push(a);
+      const k = Math.min(P.k, pool.length - 1), nov = new Float64Array(n), d = new Float64Array(pool.length);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < pool.length; j++) d[j] = j === i ? Infinity : bdist(ends[2 * i], ends[2 * i + 1], pool[j][0], pool[j][1]);
+        const s = Array.from(d).sort((a, b) => a - b);
+        let sum = 0;
+        for (let j = 0; j < k; j++) sum += s[j];
+        nov[i] = sum / k;
+      }
+      return nov;
+    }
+    function updateArchive(ends) {
+      let added = 0;
+      for (let i = 0; i < n; i++) {
+        const px = ends[2 * i], py = ends[2 * i + 1];
+        let near = Infinity;
+        for (const a of archive) near = Math.min(near, bdist(px, py, a[0], a[1]));
+        if (archive.length === 0 || near > threshold) { archive.push([px, py]); added++; }
+      }
+      timeOut = added === 0 ? timeOut + 1 : 0;
+      if (timeOut === 10) { threshold = Math.max(threshold * 0.95, P.floor); timeOut = 0; }
+      if (added > 4) threshold *= 1.2;
+    }
+    function minmax(v) {
+      let lo = Infinity, hi = -Infinity;
+      for (const x of v) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+      return v.map(x => (hi > lo ? (x - lo) / (hi - lo) : 0));
+    }
+    function nextGeneration(score) {
+      const order = Array.from(score.keys()).sort((a, b) => score[b] - score[a]);
+      const next = new Float64Array(n * NW);
+      for (let e = 0; e < P.elite; e++) next.set(pop.subarray(order[e] * NW, (order[e] + 1) * NW), e * NW);
+      for (let c = P.elite; c < n; c++) {
+        let win = Math.floor(r() * n);
+        for (let t = 1; t < P.tournament; t++) { const o = Math.floor(r() * n); if (score[o] > score[win]) win = o; }
+        for (let i = 0; i < NW; i++) {
+          let w = pop[win * NW + i];
+          if (r() < P.mutRate) w += gauss(r) * P.mutSigma;
+          next[c * NW + i] = Math.min(P.limit, Math.max(-P.limit, w));
+        }
+      }
+      pop = next;
+    }
+
+    function next() {
+      if (finished) return null;
+      const { ends, reached } = simulate(maze, pop, n, false);
+      // Fitness: closeness to the exit. 400 rather than the paper's 300 keeps scores positive in
+      // larger home-made mazes; selection only uses the ranking, so this changes nothing else.
+      const fit = new Float64Array(n);
+      let bestI = 0;
+      for (let i = 0; i < n; i++) {
+        fit[i] = Math.max(400 - Math.hypot(ends[2 * i] - maze.goal[0], ends[2 * i + 1] - maze.goal[1]), 0.1);
+        if (fit[i] > fit[bestI]) bestI = i;
+      }
+      let score;
+      if (P.method === 'novelty' || P.method === 'blend') {
+        const nov = novelty(ends);
+        updateArchive(ends);
+        score = P.method === 'novelty' ? nov : (() => { const a = minmax(fit), b = minmax(nov); return a.map((v, i) => (1 - P.blend) * v + P.blend * b[i]); })();
+      } else if (P.method === 'fitness') score = fit;
+      else score = Float64Array.from({ length: n }, () => r());
+
+      const solvedIdx = reached.indexOf(1);
+      const showIdx = solvedIdx >= 0 ? solvedIdx : bestI;
+      const best = simulate(maze, pop.subarray(showIdx * NW, (showIdx + 1) * NW), 1, true);
+      gen++;
+      const evals = gen * n;
+      const result = {
+        gen, evals, ends: Float32Array.from(ends), archiveSize: archive.length,
+        bestDist: Math.hypot(ends[2 * bestI] - maze.goal[0], ends[2 * bestI + 1] - maze.goal[1]),
+        path: best.path, solved: solvedIdx >= 0, solvedAt: solvedIdx >= 0 ? (gen - 1) * n + solvedIdx + 1 : null,
+      };
+      if (result.solved || evals + n > P.maxEvals) finished = true;
+      else nextGeneration(score);
+      result.finished = finished;
+      return result;
+    }
+    return { next };
+  }
+
+  return { simulate, createRun, NW, RADIUS, GOAL_R, wallDist };
+}
+// ENGINE END
+
+</script>
+<script>
+const E = engineFactory();
+const PRESETS = {"hard":{"walls":[[41.0,5.0,3.0,8.0],[3.0,8.0,4.0,49.0],[4.0,49.0,57.0,53.0],[4.0,49.0,7.0,202.0],[7.0,202.0,195.0,198.0],[195.0,198.0,186.0,8.0],[186.0,8.0,39.0,5.0],[56.0,54.0,56.0,157.0],[57.0,106.0,158.0,162.0],[77.0,201.0,108.0,164.0],[6.0,80.0,33.0,121.0],[192.0,146.0,87.0,91.0],[56.0,55.0,133.0,30.0]],"start":[36.0,184.0],"heading":0.0,"goal":[31.0,20.0]},"medium":{"walls":[[293.0,7.0,289.0,130.0],[289.0,130.0,6.0,134.0],[6.0,134.0,8.0,5.0],[8.0,5.0,292.0,7.0],[241.0,130.0,58.0,65.0],[114.0,7.0,73.0,42.0],[130.0,91.0,107.0,46.0],[196.0,8.0,139.0,51.0],[219.0,122.0,182.0,63.0],[267.0,9.0,214.0,63.0],[271.0,129.0,237.0,88.0]],"start":[30.0,22.0],"heading":0.0,"goal":[270.0,100.0]},"trap":{"walls":[[0.0,0.0,200.0,0.0],[200.0,0.0,200.0,200.0],[200.0,200.0,0.0,200.0],[0.0,200.0,0.0,0.0],[30.0,60.0,170.0,60.0],[30.0,60.0,30.0,172.0],[170.0,60.0,170.0,172.0],[30.0,172.0,82.0,172.0],[118.0,172.0,170.0,172.0]],"start":[100.0,100.0],"heading":270.0,"goal":[100.0,30.0]},"box":{"walls":[[0,0,280,0],[280,0,280,200],[280,200,0,200],[0,200,0,0]],"start":[30,170],"heading":270.0,"goal":[250,30]}};
+const VIEW = { x0: -6, x1: 306, y0: -6, y1: 212 };   // the part of the world the canvases show
+const LABELS = { novelty: 'Novelty search', fitness: 'Fitness-based search', random: 'Random selection', blend: 'Blend (50/50)' };
+const SNAP = 5, MIN_WALL = 4;
+
+/* ---------- colours from the CSS tokens ---------- */
+let C = {};
+function readColors() {
+  const s = getComputedStyle(document.documentElement);
+  for (const k of ['surface', 'ink', 'muted', 'line', 'wall', 'wall-side', 'wall-hi', 'floor', 'floor-grid', 'exit', 'shadow', 'select', 'warn', 'novelty', 'fitness', 'random', 'blend'])
+    C[k] = s.getPropertyValue('--' + k).trim();
+}
+
+/* ---------- maze state and undo ---------- */
+const clone = m => JSON.parse(JSON.stringify(m));
+let maze = clone(PRESETS.hard);
+const history = [];
+function remember() { history.push(clone(maze)); if (history.length > 100) history.shift(); document.getElementById('undo').disabled = false; }
+function undo() { if (!history.length) return; maze = history.pop(); document.getElementById('undo').disabled = !history.length; mazeChanged(); }
+
+/* ---------- drawing ---------- */
+function hull(pts) {
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cross(lo.at(-2), lo.at(-1), p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of pts.slice().reverse()) { while (up.length >= 2 && cross(up.at(-2), up.at(-1), p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function fit(canvas) {
+  const dpr = window.devicePixelRatio || 1, w = canvas.clientWidth || 600;
+  const h = w * (VIEW.y1 - VIEW.y0) / (VIEW.x1 - VIEW.x0);
+  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const s = canvas.width / (VIEW.x1 - VIEW.x0);
+  return { ctx: canvas.getContext('2d'), dpr, s, P: (x, y) => [(x - VIEW.x0) * s, (y - VIEW.y0) * s] };
+}
+function drawWorld(g, m, opts = {}) {
+  const { ctx, dpr, s, P } = g, cw = ctx.canvas.width, ch = ctx.canvas.height;
+  ctx.fillStyle = C.surface; ctx.fillRect(0, 0, cw, ch);
+  // floor (outline of all wall ends) with a faint 20-unit grid
+  const pts = m.walls.flatMap(w => [[w[0], w[1]], [w[2], w[3]]]);
+  ctx.save();
+  if (pts.length >= 3) {
+    ctx.beginPath(); hull(pts).forEach((q, k) => { const [a, b] = P(q[0], q[1]); k ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath();
+    ctx.fillStyle = C.floor; ctx.fill(); if (!opts.fullGrid) ctx.clip();
+  }
+  ctx.strokeStyle = C['floor-grid']; ctx.lineWidth = 1 * dpr;
+  for (let v = 0; v <= 300; v += 20) { const [a] = P(v, 0); ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, ch); ctx.stroke(); }
+  for (let v = 0; v <= 200; v += 20) { const [, b] = P(0, v); ctx.beginPath(); ctx.moveTo(0, b); ctx.lineTo(cw, b); ctx.stroke(); }
+  ctx.restore();
+  // exit glow and target
+  const [gx, gy] = P(...m.goal);
+  const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, 24 * s);
+  glow.addColorStop(0, C.exit); glow.addColorStop(1, 'transparent');
+  ctx.globalAlpha = 0.45; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(gx, gy, 24 * s, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.beginPath(); ctx.arc(gx, gy, 5 * s, 0, 7); ctx.fillStyle = C.exit; ctx.fill();
+  // start ring and facing arrow
+  const [sx, sy] = P(...m.start), hd = m.heading * Math.PI / 180;
+  ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.lineWidth = 1.2 * dpr; ctx.strokeStyle = C.muted;
+  ctx.beginPath(); ctx.arc(sx, sy, 8 * s, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(hd) * 14 * s, sy + Math.sin(hd) * 14 * s); ctx.stroke();
+}
+function drawWalls(g, m, highlight) {
+  const { ctx, dpr, s, P } = g;
+  const wallW = Math.max(4 * s, 3 * dpr), lift = Math.max(1.6 * s, 1.5 * dpr);
+  const stroke = (dy, width, color, list) => {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round';
+    for (const w of list) { const [a, b] = P(w[0], w[1]), [c, d] = P(w[2], w[3]); ctx.beginPath(); ctx.moveTo(a, b + dy); ctx.lineTo(c, d + dy); ctx.stroke(); }
+  };
+  ctx.save(); ctx.shadowColor = C.shadow; ctx.shadowBlur = 7 * dpr; ctx.shadowOffsetY = 3 * dpr;
+  stroke(lift, wallW, C['wall-side'], m.walls); ctx.restore();
+  stroke(0, wallW, C.wall, m.walls);
+  stroke(-wallW * 0.22, Math.max(1, wallW * 0.18), C['wall-hi'], m.walls);
+  if (highlight) stroke(0, wallW + 3 * dpr, C.select, [highlight]);
+}
+function labelExit(g, m) {
+  const { ctx, dpr, s, P } = g, [gx, gy] = P(...m.goal);
+  ctx.fillStyle = C.ink; ctx.font = `700 ${12 * dpr}px Atkinson Hyperlegible, system-ui, sans-serif`;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Exit', gx + 9 * s, gy);
+}
+
+/* ---------- editor ---------- */
+const editor = document.getElementById('editor');
+let tool = 'move', hover = null, drag = null;
+
+function toWorld(ev) {
+  const r = editor.getBoundingClientRect(), k = (VIEW.x1 - VIEW.x0) / r.width;
+  return [VIEW.x0 + (ev.clientX - r.left) * k, VIEW.y0 + (ev.clientY - r.top) * k, k];
+}
+const snapOn = () => document.getElementById('snap').checked;
+const snap = v => (snapOn() ? Math.round(v / SNAP) * SNAP : Math.round(v * 10) / 10);
+const clampX = v => Math.min(300, Math.max(0, v)), clampY = v => Math.min(206, Math.max(0, v));
+function segDist(px, py, w) {
+  const ex = w[2] - w[0], ey = w[3] - w[1], l2 = ex * ex + ey * ey;
+  const u = l2 ? Math.max(0, Math.min(1, ((px - w[0]) * ex + (py - w[1]) * ey) / l2)) : 0;
+  return Math.hypot(w[0] + u * ex - px, w[1] + u * ey - py);
+}
+// What is under the pointer: start, exit, a wall end, or a wall (in that order).
+function hitTest(x, y, k) {
+  const tol = 12 * k;
+  if (Math.hypot(x - maze.start[0], y - maze.start[1]) < Math.max(10, tol)) return { kind: 'start' };
+  if (Math.hypot(x - maze.goal[0], y - maze.goal[1]) < Math.max(8, tol)) return { kind: 'goal' };
+  let best = null;
+  maze.walls.forEach((w, i) => {
+    for (const end of [0, 1]) {
+      const d = Math.hypot(x - w[2 * end], y - w[2 * end + 1]);
+      if (d < tol && (!best || d < best.d)) best = { kind: 'end', i, end, d };
+    }
+  });
+  if (best) return best;
+  maze.walls.forEach((w, i) => { const d = segDist(x, y, w); if (d < tol * 0.8 && (!best || d < best.d)) best = { kind: 'wall', i, d }; });
+  return best;
+}
+
+function drawEditor() {
+  const g = fit(editor);
+  drawWorld(g, maze, { fullGrid: true });
+  const hi = hover && (hover.kind === 'wall' || hover.kind === 'end') ? maze.walls[hover.i] : null;
+  drawWalls(g, maze, tool !== 'draw' ? hi : null);
+  labelExit(g, maze);
+  // wall end handles in Move mode
+  if (tool === 'move') {
+    const { ctx, dpr, P } = g;
+    for (const w of maze.walls) for (const e of [0, 1]) {
+      const [a, b] = P(w[2 * e], w[2 * e + 1]);
+      ctx.beginPath(); ctx.arc(a, b, 3.2 * dpr, 0, 7); ctx.fillStyle = C.surface; ctx.fill();
+      ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = C.select; ctx.stroke();
+    }
+  }
+  if (hover && (hover.kind === 'start' || hover.kind === 'goal')) {
+    const { ctx, dpr, s, P } = g, p = hover.kind === 'start' ? maze.start : maze.goal, [a, b] = P(...p);
+    ctx.beginPath(); ctx.arc(a, b, (hover.kind === 'start' ? 10 : 8) * s, 0, 7); ctx.lineWidth = 2 * dpr; ctx.strokeStyle = C.select; ctx.stroke();
+  }
+}
+
+const hintText = { move: 'Drag a wall, a wall’s end, the start (ring) or the exit.', draw: 'Drag on the maze to draw a wall.', erase: 'Click a wall to remove it.' };
+function problems() {
+  const out = [];
+  const minTo = p => Math.min(Infinity, ...maze.walls.map(w => segDist(p[0], p[1], w)));
+  if (minTo(maze.start) < E.RADIUS) out.push('The start overlaps a wall, so robots cannot move. Drag the start away from it.');
+  if (minTo(maze.goal) < E.RADIUS - E.GOAL_R) out.push('The exit is too close to a wall for a robot to reach it. Move it further out.');
+  return out;
+}
+function updateHint() {
+  const el = document.getElementById('hint'), p = problems();
+  el.textContent = p.length ? p.join(' ') : hintText[tool];
+  el.classList.toggle('warn', p.length > 0);
+  document.getElementById('race').disabled = p.length > 0 && !racing;
+}
+function mazeChanged() {
+  document.getElementById('heading').value = String(((maze.heading % 360) + 360) % 360);
+  drawEditor(); updateHint();
+  if (racing) stopRace('Stopped: the maze changed.');
+  panels.forEach(p => { if (!p.running) { p.data = null; drawPanel(p); } });
+}
+
+function setTool(t) {
+  tool = t;
+  for (const n of ['move', 'draw', 'erase']) document.getElementById('tool-' + n).setAttribute('aria-pressed', String(n === t));
+  editor.style.cursor = t === 'move' ? 'grab' : t === 'erase' ? 'pointer' : 'crosshair';
+  hover = null; drawEditor(); updateHint();
+}
+
+editor.addEventListener('pointerdown', ev => {
+  const [x, y, k] = toWorld(ev), hit = hitTest(x, y, k);
+  if (tool === 'erase') {
+    if (hit && (hit.kind === 'wall' || hit.kind === 'end')) { remember(); maze.walls.splice(hit.i, 1); hover = null; mazeChanged(); }
+    return;
+  }
+  if (tool === 'draw') {
+    remember();
+    const px = snap(clampX(x)), py = snap(clampY(y));
+    maze.walls.push([px, py, px, py]);
+    drag = { kind: 'end', i: maze.walls.length - 1, end: 1, created: true };
+  } else if (hit) {
+    remember();
+    drag = Object.assign({ x0: x, y0: y, orig: clone(hit.kind === 'wall' ? maze.walls[hit.i] : hit.kind === 'start' ? maze.start : hit.kind === 'goal' ? maze.goal : maze.walls[hit.i]) }, hit);
+    editor.style.cursor = 'grabbing';
+  }
+  if (drag) editor.setPointerCapture(ev.pointerId);
+});
+editor.addEventListener('pointermove', ev => {
+  const [x, y, k] = toWorld(ev);
+  if (!drag) {
+    const h = tool === 'draw' ? null : hitTest(x, y, k);
+    if (JSON.stringify(h && { k: h.kind, i: h.i, e: h.end }) !== JSON.stringify(hover && { k: hover.kind, i: hover.i, e: hover.end })) { hover = h; drawEditor(); }
+    return;
+  }
+  const sx = snap(clampX(x)), sy = snap(clampY(y));
+  if (drag.kind === 'end') { const w = maze.walls[drag.i]; w[2 * drag.end] = sx; w[2 * drag.end + 1] = sy; }
+  else if (drag.kind === 'start') maze.start = [sx, sy];
+  else if (drag.kind === 'goal') maze.goal = [sx, sy];
+  else if (drag.kind === 'wall') {
+    const o = drag.orig;
+    let dx = snap(x - drag.x0), dy = snap(y - drag.y0);
+    dx = Math.min(300 - Math.max(o[0], o[2]), Math.max(-Math.min(o[0], o[2]), dx));
+    dy = Math.min(206 - Math.max(o[1], o[3]), Math.max(-Math.min(o[1], o[3]), dy));
+    maze.walls[drag.i] = [o[0] + dx, o[1] + dy, o[2] + dx, o[3] + dy];
+  }
+  drawEditor(); updateHint();
+});
+function endDrag() {
+  if (!drag) return;
+  if (drag.kind === 'end') {
+    const w = maze.walls[drag.i];
+    if (Math.hypot(w[2] - w[0], w[3] - w[1]) < MIN_WALL) { maze.walls.splice(drag.i, 1); if (drag.created) history.pop(); }
+  }
+  drag = null; editor.style.cursor = tool === 'move' ? 'grab' : tool === 'erase' ? 'pointer' : 'crosshair';
+  mazeChanged();
+}
+editor.addEventListener('pointerup', endDrag);
+editor.addEventListener('pointercancel', endDrag);
+editor.addEventListener('pointerleave', () => { if (!drag && hover) { hover = null; drawEditor(); } });
+
+document.getElementById('tool-move').addEventListener('click', () => setTool('move'));
+document.getElementById('tool-draw').addEventListener('click', () => setTool('draw'));
+document.getElementById('tool-erase').addEventListener('click', () => setTool('erase'));
+document.getElementById('undo').addEventListener('click', undo);
+document.getElementById('preset').addEventListener('change', e => { remember(); maze = clone(PRESETS[e.target.value]); mazeChanged(); });
+document.getElementById('heading').addEventListener('change', e => { remember(); maze.heading = Number(e.target.value); mazeChanged(); });
+document.getElementById('snap').addEventListener('change', drawEditor);
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'm') setTool('move'); else if (k === 'd') setTool('draw'); else if (k === 'e') setTool('erase');
+});
+
+/* ---------- maze file import and export (same format as mazes/*.txt) ---------- */
+const fmt = v => String(Math.round(v * 100) / 100);
+function toFile(m) {
+  return [String(m.walls.length), `${fmt(m.start[0])} ${fmt(m.start[1])}`, fmt(m.heading), `${fmt(m.goal[0])} ${fmt(m.goal[1])}`,
+    ...m.walls.map(w => w.map(fmt).join(' '))].join('\n') + '\n';
+}
+function fromFile(text) {
+  const n = text.trim().split(/\s+/).map(Number);
+  if (n.some(Number.isNaN)) throw new Error('The file should contain only numbers.');
+  const count = n[0];
+  if (!Number.isInteger(count) || count < 0) throw new Error('The first number should be the number of walls.');
+  if (n.length < 6 + 4 * count) throw new Error(`It says ${count} walls, but there are only numbers for ${Math.max(0, Math.floor((n.length - 6) / 4))}.`);
+  const walls = [];
+  for (let i = 0; i < count; i++) walls.push(n.slice(6 + 4 * i, 10 + 4 * i));
+  return { walls, start: [n[1], n[2]], heading: n[3], goal: [n[4], n[5]] };
+}
+const io = document.getElementById('io'), ioText = document.getElementById('io-text'), ioMsg = document.getElementById('io-msg');
+document.getElementById('export').addEventListener('click', async () => {
+  const text = toFile(maze);
+  io.hidden = false; ioText.value = text; document.getElementById('io-apply').hidden = true;
+  document.getElementById('io-label').textContent = 'Save this as mazes/<name>_maze.txt in the project.';
+  try { await navigator.clipboard.writeText(text); ioMsg.textContent = 'Copied.'; }
+  catch { ioText.focus(); ioText.select(); ioMsg.textContent = 'Select the text and copy it.'; }
+});
+document.getElementById('import').addEventListener('click', () => {
+  io.hidden = false; ioText.value = ''; ioMsg.textContent = ''; document.getElementById('io-apply').hidden = false;
+  document.getElementById('io-label').textContent = 'Paste the contents of a maze file:';
+  ioText.focus();
+});
+document.getElementById('io-apply').addEventListener('click', () => {
+  try { const m = fromFile(ioText.value); remember(); maze = m; mazeChanged(); ioMsg.textContent = `Loaded ${m.walls.length} walls.`; }
+  catch (err) { ioMsg.textContent = err.message; }
+});
+document.getElementById('io-close').addEventListener('click', () => { io.hidden = true; });
+
+/* ---------- race panels ---------- */
+const panels = [makePanel('novelty'), makePanel('fitness')];
+function makePanel(method) {
+  const box = document.createElement('section');
+  box.className = 'card';
+  box.innerHTML = `<div class="panel-head"><span class="swatch"></span>
+      <select aria-label="Method">${Object.entries(LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <span class="pill">Ready</span></div>
+    <canvas role="img" aria-label="Race panel"></canvas>
+    <dl class="stats">
+      <div><dt>Generation</dt><dd data-k="gen">–</dd></div>
+      <div><dt>Robots tried</dt><dd data-k="evals">–</dd></div>
+      <div><dt>Closest</dt><dd data-k="best">–</dd></div>
+      <div><dt>Archive</dt><dd data-k="arch">–</dd></div>
+    </dl>`;
+  document.getElementById('races').appendChild(box);
+  const p = { box, canvas: box.querySelector('canvas'), select: box.querySelector('select'), pill: box.querySelector('.pill'),
+    swatch: box.querySelector('.swatch'), method, data: null, history: [], worker: null, timer: null, running: false };
+  p.select.value = method;
+  p.select.addEventListener('change', () => { p.method = p.select.value; if (!p.running) { p.data = null; p.history = []; } drawPanel(p); });
+  return p;
+}
+const stat = (p, k, v) => { p.box.querySelector(`[data-k="${k}"]`).textContent = v; };
+function setPill(p, text, cls) { p.pill.textContent = text; p.pill.className = 'pill' + (cls ? ' ' + cls : ''); }
+
+function drawPanel(p) {
+  const g = fit(p.canvas), col = C[p.method], { ctx, dpr, s, P } = g;
+  p.swatch.style.background = col;
+  p.canvas.setAttribute('aria-label', `${LABELS[p.method]}: where robots ended up`);
+  drawWorld(g, maze);
+  // every earlier generation, faint
+  ctx.fillStyle = col; ctx.globalAlpha = 0.18;
+  const r = Math.max(1, 1.1 * dpr);
+  for (const ends of p.history) for (let i = 0; i < ends.length; i += 2) { const [a, b] = P(ends[i], ends[i + 1]); ctx.fillRect(a - r / 2, b - r / 2, r, r); }
+  ctx.globalAlpha = 1;
+  drawWalls(g, maze);
+  labelExit(g, maze);
+  const d = p.data;
+  if (d) {
+    ctx.fillStyle = col; ctx.globalAlpha = 0.9; const r2 = Math.max(2, 2.2 * dpr);
+    for (let i = 0; i < d.ends.length; i += 2) { const [a, b] = P(d.ends[i], d.ends[i + 1]); ctx.fillRect(a - r2 / 2, b - r2 / 2, r2, r2); }
+    ctx.globalAlpha = 1;
+    // best robot's path and where it stopped
+    ctx.beginPath();
+    for (let i = 0; i < d.path.length; i += 2) { const [a, b] = P(d.path[i], d.path[i + 1]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6 * dpr; ctx.lineJoin = 'round'; ctx.globalAlpha = 0.75; ctx.stroke(); ctx.globalAlpha = 1;
+    const [ex, ey] = P(d.path.at(-2), d.path.at(-1));
+    ctx.beginPath(); ctx.arc(ex, ey, 8 * s, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5 * dpr; ctx.strokeStyle = C.surface; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  stat(p, 'gen', d ? d.gen.toLocaleString() : '–');
+  stat(p, 'evals', d ? d.evals.toLocaleString() : '–');
+  stat(p, 'best', d ? (d.solved ? 'at the exit' : `${d.bestDist.toFixed(0)} units`) : '–');
+  stat(p, 'arch', d && (p.method === 'novelty' || p.method === 'blend') ? d.archiveSize.toLocaleString() : '–');
+}
+
+/* ---------- running a race: one Web Worker per panel, main thread as a fallback ---------- */
+let racing = false;
+const workerURL = (() => {
+  try {
+    const src = `${engineFactory.toString()}
+      const E = engineFactory(); let run = null;
+      function loop() { const r = run.next(); if (!r) return; postMessage(r); if (!r.finished) setTimeout(loop, 0); }
+      onmessage = e => { run = E.createRun(e.data); loop(); };`;
+    return URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  } catch { return null; }
+})();
+
+function startPanel(p, opts) {
+  p.history = []; p.data = null; p.running = true; setPill(p, 'Searching', 'run'); p.select.disabled = true;
+  const onResult = r => {
+    p.data = r; p.history.push(r.ends);
+    if (r.finished) {
+      p.running = false; p.select.disabled = false;
+      setPill(p, r.solved ? `Found it after ${r.solvedAt.toLocaleString()}` : 'Budget used up', r.solved ? 'won' : '');
+      if (p.worker) { p.worker.terminate(); p.worker = null; }
+      if (!panels.some(q => q.running)) finishRace();
+    }
+    drawPanel(p);
+  };
+  let worker = null;
+  if (workerURL) { try { worker = new Worker(workerURL); } catch { worker = null; } }
+  if (worker) {
+    p.worker = worker;
+    worker.onmessage = e => onResult(e.data);
+    worker.onerror = () => { worker.terminate(); p.worker = null; runHere(p, opts, onResult); };
+    worker.postMessage(opts);
+  } else runHere(p, opts, onResult);
+}
+function runHere(p, opts, onResult) {   // fallback when workers are not allowed: one generation per tick
+  const run = E.createRun(opts);
+  const tick = () => { if (!p.running) return; const r = run.next(); if (r) onResult(r); if (r && !r.finished) p.timer = setTimeout(tick, 0); };
+  p.timer = setTimeout(tick, 0);
+}
+function startRace() {
+  if (problems().length) return;
+  readColors();
+  racing = true;
+  const btn = document.getElementById('race'); btn.textContent = 'Stop'; btn.disabled = false;
+  const opts = { maze: clone(maze), maxEvals: Number(document.getElementById('budget').value), seed: Math.max(0, Math.floor(Number(document.getElementById('seed').value) || 0)) };
+  for (const p of panels) startPanel(p, Object.assign({ method: p.method }, opts));
+}
+function stopRace(msg) {
+  for (const p of panels) {
+    if (p.worker) { p.worker.terminate(); p.worker = null; }
+    clearTimeout(p.timer);
+    if (p.running) { p.running = false; p.select.disabled = false; setPill(p, msg ? 'Stopped' : 'Stopped'); }
+  }
+  finishRace();
+}
+function finishRace() {
+  racing = false;
+  const btn = document.getElementById('race'); btn.textContent = 'Race'; updateHint();
+}
+document.getElementById('race').addEventListener('click', () => (racing ? stopRace() : startRace()));
+
+/* ---------- start ---------- */
+readColors();
+document.getElementById('undo').disabled = true;
+setTool('move');
+mazeChanged();
+const redrawAll = () => { readColors(); drawEditor(); panels.forEach(drawPanel); };
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redrawAll);
+new MutationObserver(redrawAll).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(redrawAll, 60); });
+if (document.fonts) document.fonts.ready.then(redrawAll);
+</script>
+</body>
+</html>

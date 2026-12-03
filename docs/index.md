@@ -13,8 +13,9 @@ is structure you can keep, move or delete.
 
 **[YOUR WORDS: one or two sentences saying what this project asks and what you found.]**
 
-[Run the code on GitHub](https://github.com/YOUR-USERNAME/YOUR-REPO) ·
-[Watch two evolved robots](viewer/)
+[Run the code on GitHub](https://github.com/DMKamolov/novelty_search) ·
+[Watch two evolved robots](viewer/) ·
+[Build your own maze](playground/)
 
 ## The question
 
