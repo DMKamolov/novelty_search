@@ -10,21 +10,60 @@ some robots are picked as parents and copied, with small random changes, to make
 
 The question is which one escapes the traps.
 
-To try the robots out please refer to the two links below. However, I highly suggest that you read through this file to understand what I am recreating and how I am stress-testing the conclusions of researchers.
+To try the robots out please refer to the two links below. However, I highly suggest that you read through this file before to understand what I am recreating through adding my own findings and how I am stress-testing the conclusions of researchers.
 
-**[Maze playground](https://diyor.me/novelty_search/playground/)** (edit the walls and race the methods in your browser)
-**[Network viewer](https://diyor.me/novelty_search/viewer/)**  
-
-## Motivation
-
-When I evolved Prisoner's Dilemma strategies against eight fixed opponents, the GA beat TIT FOR TAT in 38 of 40 runs, but only by exploiting quirks of those opponents. Against new opponents, it won in just 3 of 40.
-
-Novelty search takes that lesson further by asking the following question: If a fitness function can mislead evolution, what happens if we drop the objective altogether? Misleading fitness is called deception, where the score points away from the real solution, as in a maze where the way out first leads away from the exit. I want to test whether rewarding new behaviour really beats rewarding progress towards the goal.
+   1. **[Maze playground](https://diyor.me/novelty_search/playground/)** (edit the walls and race the methods in your browser)
+   2. **[Network viewer](https://diyor.me/novelty_search/viewer/)** 
 
 ## Evolutionary computing in brief
 
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
-For readers who haven't taken an evolutionary computing class: a genetic algorithm (GA) solves a problem the way breeding does. It keeps a population of candidate solutions, scores each one, lets the better-scoring ones become parents, and makes children by copying parents with small random changes. Over many generations the population improves at whatever the score rewards. Here is how each part of that loop appears in this project, and where to find it in the code:
+A **genetic algorithm (GA)** is a way of finding a good
+solution to a problem by trial and error, repeated on a large scale. Rather than working out
+the right answer in advance, you keep a big batch of possible answers, test every one of them,
+discard the worst, make fresh copies of the best with small random changes, and test again.
+Repeat a few hundred times and the batch drifts towards answers that score well, although
+nothing in the method understands the problem it is solving.
+
+Many of the behaviours derived from GA comes directly from the process of evolution in nature. With no prior knowledge of biology we can therefore assume that this process boils  down  to different  individuals  competing  for the same resources in the environment. Obviously, some are better than others. Those that are better, therefore, are more likely to survive and propagate their genetic material.
+
+For reference please check out the following materials, which I personally found useful when learning about GAs: 
+
+   1. [What is a Genetic Algorithm?](https://www.cs.cmu.edu/Groups/AI/util/html/faqs/ai/genetic/part2/faq-doc-2.html)
+   2. [Free MIT course on GAs](https://learn.mit.edu/video/10806/lecture-13-learning-genetic-algorithms?playlist=10792)
+
+### The vocabulary
+
+Vocabulary list you can refer to while exploring the file. 
+
+| Term | Where it comes from | In this project |
+|---|---|---|
+| Evolution | Biology: how living things change over many generations | The outer loop: score a population of robots, then build the next one from the best scorers |
+| Individual | Biology: one living thing | One robot |
+| Genome | Biology: the genetic instructions carried inside a living thing | The 232 numbers that are the weights of that robot's network |
+| Population | Biology: all the living things of one kind alive at one time | The 250 robots scored in one generation |
+| Generation | Breeding: one round of parents producing offspring | One cycle: score all 250 robots, then build 250 replacements |
+| Fitness | Biology: how well a living thing survives and reproduces | The score that decides which robots become parents (see the note below) |
+| Selection | Breeding: choosing which ones are allowed to reproduce | Tournament of 3: pick three robots at random, the best scorer becomes a parent |
+| Parent | Biology: a living thing that reproduces | A robot chosen to be copied into the next generation |
+| Child | Biology: offspring | A copy of a parent with small random changes |
+| Mutation | Biology: a random change in the genetic instructions | Each weight has a 5% chance of a small Gaussian change |
+| Crossover | Biology: how two parents' genetic instructions combine in their offspring | Not used here, following Gomes et al. (2015); tested as an extra condition if time allows |
+| Elitism | No biological counterpart; an engineering addition | The 5 best robots carry over to the next generation unchanged |
+
+**A note on the word "fitness."** In the GA literature, fitness means whatever score drives
+selection, so novelty is a fitness function too. In this README I use "fitness" in the narrower
+sense the experiment needs: the goal-based score, 300 minus the distance to the exit. Novelty,
+random and the blend are alternatives to it. All four are fitness functions in the textbook
+sense; what separates them is what they measure.
+
+## Motivation
+
+In an earlier project I evolved Prisoner's Dilemma strategies, where each individual was a 70-letter string of C's and D's — a lookup table giving the strategy's move for every possible history of the last three games. I scored each strategy by its average points per round against eight fixed opponents, and built each new generation by copying the best scorers with small random changes. The evolved strategies beat TIT FOR TAT in 38 of 40 runs, but only by exploiting quirks of those eight opponents. Dropped into a new environment, they beat it in just 3 of 40.
+
+Novelty search takes that lesson further by asking: if a fitness function can mislead evolution, what happens if we drop the objective altogether? Misleading fitness is called deception, where the score points away from the real solution, as in a maze where the way out first leads away from the exit. I want to test whether rewarding new behaviour really beats rewarding progress towards the goal.
+
+
+### Where each part lives in the code
 
 | GA part | In this project | Code |
 |---|---|---|
@@ -37,7 +76,7 @@ For readers who haven't taken an evolutionary computing class: a genetic algorit
 | Replacement | The 5 best robots carry over unchanged (elitism); children fill the rest | `nsmaze/search.py` (`next_generation`) |
 | Stopping | A robot reaches the exit, or the budget of 100,000 robots runs out | `nsmaze/search.py` (`run`) |
 
-The only thing that changes between the methods compared here is the score. Everything else stays identical, so any difference in results comes from what each method rewards.
+The only thing that changes between the methods compared here is the score. 
 
 ## Area of application and technique
 
@@ -67,12 +106,28 @@ I use the two mazes from the original study, taken directly from [Lehman's relea
 
 The hard maze is reused by later studies such as Gomes et al. (2015), who add five more mazes (Zigzag, Star, Subset, Multi and Open), so these are the standard starting point for this kind of experiment.
 
-**The robot.** It is a circle of radius 8 with two kinds of sensor:
+**The robot** is a circle of radius 8 with two kinds of sensor:
 
 - Six rangefinders measure the distance to the nearest wall, up to 100 units, pointing left, front-left, front, front-right, right and behind.
 - Four radar sensors split the space around the robot into 90° slices and fire in the slice facing the goal. They act as a compass: direction only, not distance.
 
-The network has two outputs. Each timestep they nudge the robot's turning rate and speed up or down, so the robot steers with momentum. Speed is capped at 3 units per step and turning at 3° per step.
+Every reading is scaled to a number between 0 and 1 before it reaches the network. A
+rangefinder reports its distance divided by 100, so a wall 30 units away reads 0.30 and a ray
+that finds nothing within 100 units reads exactly 1.00: high means clear, low means close. A
+radar sensor reports 1 if the exit lies in its slice and 0 if it does not, so exactly one of
+the four is ever lit.
+
+Here is the robot standing at the start of the hard maze, facing right, with the ten numbers
+its network receives. The rays are drawn at the angles the simulator uses and stop
+where the simulator says they stop.
+
+![The robot's ten sensor inputs at the start of the hard maze](docs/figures/robot_sensors.png)
+
+Notice what the robot is not told. It does not know how far away the exit is, that the
+corridor it is in might be a dead end, or that the wall on its left is the one standing
+between it and the exit. The radar says "leftish" and nothing more, which is what makes these
+mazes deceptive: a robot can drive toward that signal all the way into a trap.
+
 
 **What "ending close to the exit" means.** Each robot gets 400 timesteps. Only where it is at the end counts. "Close" is the straight-line distance from that final point to the goal, ignoring walls. A robot that ends within 5 units of the goal has solved the maze, and the run stops there.
 
@@ -80,7 +135,7 @@ Ignoring walls is exactly what makes the maze deceptive. A robot stuck in the de
 
 ### How each method scores a robot
 
-All methods look at the same thing, the robot's final position. Fitness rewards being close to the goal:
+All methods look at the same thing which is the robot's final position. Fitness rewards being close to the goal:
 
 ```math
 \text{fitness} = 300 - d(\text{end point}, \text{goal})
@@ -96,7 +151,7 @@ The constant 300 keeps every score positive (the code also sets a minimum of 0.1
 
 where μ<sub>i</sub> is the i-th nearest end point. A small example: if 249 robots end in the same dead end and one ends in an unexplored corridor, that one gets by far the highest novelty score, even if it is further from the exit. The goal is only checked to see whether a run has succeeded.
 
-**The archive** is the memory of where search has already been. Once per generation, each robot joins it if its end point is further than a threshold from the nearest point already stored. The threshold starts at 6.0 and adjusts itself so the archive grows steadily: it drops 5% after 10 generations with no additions (never below 0.25) and rises 20% if more than four robots join in one generation.
+**The archive** is the memory of where search has already been. Once per generation, each robot joins it if its end point is further than a threshold from the nearest point already stored. The threshold starts at 6.0 and adjusts itself so the archive grows steadily. It drops 5% after 10 generations with no additions (never below 0.25) and rises 20% if more than four robots join in one generation.
 
 **Random selection** gives every robot a fresh random score, so parents are chosen by chance.
 
@@ -106,7 +161,7 @@ where μ<sub>i</sub> is the i-th nearest end point. A small example: if 249 robo
 
 Research computing, as a replication study, I take a published experiment, rebuild it, and check whether its main finding holds in my version. Where my results differ from the paper, I will explain the likely reasons, such as my simpler network, a smaller budget or plain randomness.
 
-The website adds an applied and creative side, possibly making it something testable for the audience.
+The website adds an applied and creative side, by making it something testable for the audience.
 
 ## Research questions and hypotheses
 
@@ -144,7 +199,6 @@ Population 250 and 40 runs per method and maze, as in the paper. Each run gets 1
 
 ## Running the code
 
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
 Everything below runs from the project folder. You need Python 3.9 or newer.
 
 **1. Set up.** Create a virtual environment and install the two packages the code uses:
@@ -180,6 +234,15 @@ python -m nsmaze.plots --figures docs/figures
 ```
 
 This prints a table next to the paper's numbers, saves it as `docs/figures/summary.md`, and draws, for each maze, the share of runs solved over time (`success_<maze>.png`) and where the robots ended up (`endpoints_<maze>.png`).
+
+The two figures explaining the robot redraw separately, and take their angles and distances
+straight from the simulator rather than from a drawing:
+
+```
+python -m nsmaze.figures_robot --maze hard --out docs/figures
+```
+
+Add `--at X Y` and `--heading DEG` to place the robot somewhere else.
 
 **5. Watch two evolved robots:**
 
@@ -229,6 +292,7 @@ python -m nsmaze.experiment --maze trap --runs 10 --evals 20000 --out results_tr
 | `nsmaze/search.py` | One evolutionary run: the four scores, the novelty archive and the GA |
 | `nsmaze/experiment.py` | Runs many seeds in parallel and saves one result file per run |
 | `nsmaze/plots.py` | The results table and figures |
+| `nsmaze/figures_robot.py` | The sensor and momentum figures, computed from `maze.py` so they cannot go stale |
 | `nsmaze/replay.py`, `nsmaze/viewer_template.html` | Build the network viewer page |
 | `nsmaze/show_maze.py` | Draws a maze file so you can check it |
 | `mazes/` | `medium` and `hard` from Lehman's code; `trap` is my own test maze |
@@ -283,8 +347,6 @@ While porting Lehman's code I found that its sensors don't quite match the paper
 - JavaScript for the maze playground and network viewer, which run in the browser
 - [GitHub Pages](https://pages.github.com/) with Jekyll for the project website
 - PyBullet for the walking robot (part two, planned)
-
-<!-- Describe in your own words how you used GenAI on this project, matching the disclosure in your cover letter. -->
 
 ## Sources
 
