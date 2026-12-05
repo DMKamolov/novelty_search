@@ -1,9 +1,19 @@
 # Searching without a goal
 
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
-A replication of Lehman and Stanley's (2011) novelty search experiment. A simulated robot has to find the exit of a maze, and its brain is evolved in three ways: by rewarding robots that end close to the exit, by rewarding robots that end somewhere new, and by picking parents at random. The question is which one escapes the traps.
 
-**[Maze playground](https://dmkamolov.github.io/novelty_search/playground/)** (edit the walls and race the methods in your browser) · **[Network viewer](https://dmkamolov.github.io/novelty_search/viewer/)**
+A replication of Lehman and Stanley's (2011) novelty search experiment. In the experiement, a simulated robot has to find the exit of a maze. Its brain is a small neural network that turns sensor readings into steering, and the network's weights are evolved: each generation
+some robots are picked as parents and copied, with small random changes, to make the next generation. All three methods run that same loop and differ only in which robots get picked:
+
+  1. the ones that end closest to the exit
+  2. the ones that end somewhere no robot has ended before
+  3. ones picked at random
+
+The question is which one escapes the traps.
+
+To try the robots out please refer to the two links below. However, I highly suggest that you read through this file to understand what I am recreating and how I am stress-testing the conclusions of researchers.
+
+**[Maze playground](https://diyor.me/novelty_search/playground/)** (edit the walls and race the methods in your browser)
+**[Network viewer](https://diyor.me/novelty_search/viewer/)**  
 
 ## Motivation
 
