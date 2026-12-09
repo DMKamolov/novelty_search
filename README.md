@@ -1,19 +1,18 @@
 # Searching without a goal
 
-
-A replication of Lehman and Stanley's (2011) novelty search experiment. In the experiement, a simulated robot has to find the exit of a maze. Its brain is a small neural network that turns sensor readings into steering, and the network's weights are evolved: each generation
+Here I aim to explore Lehman and Stanley's (2011) novelty search experiment. In the experiement, a simulated robot has to find the exit of a maze. Its brain is a small neural network that turns sensor readings into steering, and the network's weights are evolved, where each generation
 some robots are picked as parents and copied, with small random changes, to make the next generation. All three methods run that same loop and differ only in which robots get picked:
 
   1. the ones that end closest to the exit
   2. the ones that end somewhere no robot has ended before
   3. ones picked at random
 
-The question is which one escapes the traps.
+The challenge is to test which one escapes the traps, meaning finds the exit of a maze.
 
-To try the robots out please refer to the two links below. However, I highly suggest that you read through this file before to understand what I am recreating through adding my own findings and how I am stress-testing the conclusions of researchers.
+To try the robots out please refer to the two links below. However, I highly suggest that you read through this file before to understand what I am recreating with a different approach and how I am stress-testing the conclusions of researchers.
 
    1. **[Maze playground](https://diyor.me/novelty_search/playground/)** (edit the walls and race the methods in your browser)
-   2. **[Network viewer](https://diyor.me/novelty_search/viewer/)** 
+   2. **[Network viewer](https://diyor.me/novelty_search/viewer/)** (check out the moves of a robot and where its network decide to where to go)
 
 ## Evolutionary computing in brief
 
@@ -24,7 +23,7 @@ discard the worst, make fresh copies of the best with small random changes, and 
 Repeat a few hundred times and the batch drifts towards answers that score well, although
 nothing in the method understands the problem it is solving.
 
-Many of the behaviours derived from GA comes directly from the process of evolution in nature. With no prior knowledge of biology we can therefore assume that this process boils  down  to different  individuals  competing  for the same resources in the environment. Obviously, some are better than others. Those that are better, therefore, are more likely to survive and propagate their genetic material.
+Many of the behaviours derived from GA comes directly from the process of evolution in nature. Taken from our own way of life, this process boils  down  to different  individuals  competing  for the same resources in the environment. Obviously, some are better than others. Those that are better, therefore, are more likely to survive and propagate their genetic material.
 
 For reference please check out the following materials, which I personally found useful when learning about GAs: 
 
@@ -50,11 +49,6 @@ Vocabulary list you can refer to while exploring the file.
 | Crossover | Biology: how two parents' genetic instructions combine in their offspring | Not used here, following Gomes et al. (2015); tested as an extra condition if time allows |
 | Elitism | No biological counterpart; an engineering addition | The 5 best robots carry over to the next generation unchanged |
 
-**A note on the word "fitness."** In the GA literature, fitness means whatever score drives
-selection, so novelty is a fitness function too. In this README I use "fitness" in the narrower
-sense the experiment needs: the goal-based score, 300 minus the distance to the exit. Novelty,
-random and the blend are alternatives to it. All four are fitness functions in the textbook
-sense; what separates them is what they measure.
 
 ## Motivation
 
