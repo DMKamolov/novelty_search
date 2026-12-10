@@ -62,22 +62,6 @@ A quote from their paper explains that "sometimes pursuing what appears to be a 
 
 So the question I am testing is not whether novelty search is better than fitness-based search. The authors explicitly disown that quote (Section 9.1: "we would be remiss if the reader infers a message that novelty search is 'better' than objective-based search"). The question is **when** abandoning the objective helps, and where it stops helping.
 
-
-### Where each part lives in the code
-
-| GA part | In this project | Code |
-|---|---|---|
-| Individual | The 232 weights of one robot's neural network | `nsmaze/network.py` |
-| Population | 250 robots per generation | `nsmaze/search.py` (`run`) |
-| Evaluation | Drive each robot through the maze for 400 steps and record where it stops | `nsmaze/maze.py` (`simulate`) |
-| Score | Fitness, novelty, a random number, or a blend (see below) | `nsmaze/search.py` (`run`, `novelty_scores`) |
-| Selection | Tournament of 3: pick three robots at random, the best scorer becomes a parent | `nsmaze/search.py` (`next_generation`) |
-| Variation | Each weight has a 5% chance of a small random (Gaussian) change | `nsmaze/search.py` (`next_generation`) |
-| Replacement | The 5 best robots carry over unchanged (elitism); children fill the rest | `nsmaze/search.py` (`next_generation`) |
-| Stopping | A robot reaches the exit, or the budget of 100,000 robots runs out | `nsmaze/search.py` (`run`) |
-
-The only thing that changes between the methods compared here is the score. 
-
 ## Area of application and technique
 
 **Area:** robot control in a deceptive environment. A simulated robot must find the exit of a maze using only its sensors.
@@ -185,13 +169,13 @@ The website adds an applied and creative side, by making it something testable f
 
 ## Method
 
-I will recreate the paper's main maze experiment (Sections 5–6): novelty search, fitness-based search and random selection on the medium and hard mazes, plus the maps of where robots end up (Section 6.1). The biped walking experiment (Sections 7–8) is now part two of the project. It needs a 3D physics simulator, which I will run with a free Python library (PyBullet). The extra maze tests in Sections 6.2–6.4 are stretch goals.
+I will recreate the paper's main maze experiment (Sections 5–6): novelty search, fitness-based search and random selection on the medium and hard mazes, plus the maps of where robots end up (Section 6.1). The biped walking experiment (Sections 7–8) is now part two of the project. It needs a 3D physics simulator, which I will run with a free Python library (PyBullet).
 
 Each robot is driven by a small neural network. Lehman's paper evolves both the network's shape and its weights with NEAT. I use a fixed recurrent (Elman) network with 10 inputs, 10 hidden neurons and 2 outputs, 232 weights in all, and evolve only the weights. Gomes et al. (2015) used this exact network and found their best GA and best NEAT setups did not differ significantly for novelty search.
 
 I follow Gomes et al.'s design: tournament selection, an elite of 5, and Gaussian mutation of each weight, with no crossover. Since crossover is part of the GA I know from class, I will run one extra condition with crossover on the hard maze if time allows.
 
-Population 250 and 40 runs per method and maze, as in the paper. Each run gets 100,000 evaluations (400 generations) instead of the paper's 250,000, and stops as soon as a robot reaches the exit. I will report the number of runs solved and the average evaluations to solve, next to the paper's numbers.
+Population 250 and 40 runs per method and maze, as in the paper. Each run gets 100,000 evaluations (400 generations) instead of the paper's 250,000, and stops as soon as a robot reaches the exit.
 
 ## Results
 
