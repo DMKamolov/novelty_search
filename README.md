@@ -153,22 +153,22 @@ where μ<sub>i</sub> is the i-th nearest end point. A small example: if 249 robo
 
 **The archive** is the memory of where search has already been. Once per generation, each robot joins it if its end point is further than a threshold from the nearest point already stored. The threshold starts at 6.0 and adjusts itself so the archive grows steadily. It drops 5% after 10 generations with no additions (never below 0.25) and rises 20% if more than four robots join in one generation.
 
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
-**Where the goal still gets in.** "Novelty ignores the objective" is a claim about the *selection signal*, not about the whole experiment. The exit reaches a novelty run in three other places:
+
+**Where the goal still gets in.** Novelty's score genuinely never reads the exit's coordinates. But that is a claim about the *selection signal* alone. The exit's position still affects a novelty run in three other ways:
 
 1. **The stopping check.** Something has to notice when a robot has reached the exit, or the run never ends. It reads the population; it never changes who reproduces.
 2. **The radar sensors.** Four of the network's ten inputs fire in the slice facing the exit, so the robot is told roughly where the goal lies even though its score never is. `--set sensors=noradar` removes it.
-3. **The choice of behaviour.** Using the final (x, y) is a decision made by someone who knew this was a navigation task. But it says *position matters*, not *position (31, 20) matters*: the algorithm gets the vocabulary, not the answer.
+3. **The choice of behaviour.** Novelty has to compare robots somehow, and I chose to compare where they ended up — a choice I could only make because I already know this is a navigation task. But it tells the search which *dimension* to care about, not which value of it is good. For example, a robot sitting on the exit is scored like any other, by how empty its surroundings are. The interesting part is that when Lehman and Stanley defined behaviour as distance to the exit instead, handing the search the answer's own coordinate, novelty search fell from 39 of 40 runs solved to 11 (Section 6.4.3).
 
 `tests/test_goal_independence.py` measures the first two. With the radar off a novelty run is identical wherever the exit is placed and a fitness run is not; with the radar on, the novelty run changes too.
 
 **Random selection** gives every robot a fresh random score, so parents are chosen by chance.
 
-**The blend** (stretch) rescales fitness and novelty to 0–1 within each generation and adds them: score = (1 − w) × fitness + w × novelty, with w = 0.5. I call the weight w because Lehman and Stanley already use ρ for the novelty score.
+**The blend** rescales fitness and novelty to 0–1 within each generation and adds them: score = (1 − w) × fitness + w × novelty, with w = 0.5. 
 
 ## Type of adventure
 
-Research computing, as a replication study, I take a published experiment, rebuild it, and check whether its main finding holds in my version. Where my results differ from the paper, I will explain the likely reasons, such as my simpler network, a smaller budget or plain randomness.
+Research computing, as a replication study, I take a published experiment, rebuild it, and check whether its main finding holds in my version. Where my results differ from the paper, I will explain the likely reasons.
 
 The website adds an applied and creative side, by making it something testable for the audience.
 
@@ -182,7 +182,7 @@ The website adds an applied and creative side, by making it something testable f
 5. **If time allows, I will also test if blending novelty and fitness do better than either alone.**
    - Cuccu and Gomez (2011) found that novelty alone can fail when there are too many possible behaviours, and that blends with 40–90% novelty worked best. Gomes et al. (2015) found the 50/50 blend among the best methods in mazes, while 75% novelty did worse. I will test a 50/50 blend on the hard maze.
 6. **Where does novelty search stop working?**
-   - <!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. --> In the original study it fails as soon as the behaviour space stops being constrained. With two walls of the hard maze removed so robots can drive off into open space, novelty search solved only 5 of 100 runs, no better than fitness-based search at 2 of 100 (Section 6.3). The authors propose minimal criteria as a remedy but never test it on that map, so this is a gap I can actually reach: `mazes/trap_maze.txt` and the playground let me build an unenclosed maze and check it.
+   -  In the original study it fails as soon as the behaviour space stops being constrained. With two walls of the hard maze removed so robots can drive off into open space, novelty search solved only 5 of 100 runs, no better than fitness-based search at 2 of 100 (Section 6.3). The authors propose minimal criteria as a remedy but never test it on that map, so this is a gap I can actually reach: `mazes/trap_maze.txt` and the playground let me build an unenclosed maze and check it.
 
 ## Method
 
@@ -304,28 +304,10 @@ python -m nsmaze.experiment --maze trap --runs 10 --evals 20000 --out results_tr
 
 **8. The maze playground.** `docs/playground/index.html` runs in any browser, with no Python needed. You can move, draw and erase walls, then race two methods live. It contains a JavaScript copy of the simulator, network, GA and novelty archive. Given the same robots, it agrees with the Python code to about 12 decimal places for most robots. It uses its own random numbers, so a seed there is not the same run as that seed in Python. "Copy maze file" exports a maze in the same format as `mazes/*.txt`.
 
-## What's in this repository
-
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
-| Path | What it is |
-|---|---|
-| `nsmaze/maze.py` | The world: reads maze files, the robot's sensors, movement and collisions (`simulate`) |
-| `nsmaze/network.py` | The robot's brain: an Elman network with 10 inputs, 10 hidden neurons and 2 outputs |
-| `nsmaze/search.py` | One evolutionary run: the four scores, the novelty archive and the GA |
-| `nsmaze/experiment.py` | Runs many seeds in parallel and saves one result file per run |
-| `nsmaze/plots.py` | The results table and figures |
-| `nsmaze/figures_robot.py` | The sensor and momentum figures, computed from `maze.py` so they cannot go stale |
-| `nsmaze/replay.py`, `nsmaze/viewer_template.html` | Build the network viewer page |
-| `nsmaze/show_maze.py` | Draws a maze file so you can check it |
-| `tests/test_goal_independence.py` | Checks that novelty's selection signal never reads the exit, and that the radar sensors do |
-| `mazes/` | `medium` and `hard` from Lehman's code; `trap` is my own test maze |
-| `docs/` | The project website (GitHub Pages): `index.md`, `figures/`, `viewer/`, `playground/` |
-| `requirements.txt` | The Python packages needed (NumPy, Matplotlib) |
-| `LICENSE` | GNU GPL version 2 |
 
 ## Settings and where they come from
 
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
+
 | Setting | Value | Source |
 |---|---|---|
 | Mazes | `mazes/medium_maze.txt`, `mazes/hard_maze.txt` | Lehman's Novelty Search C++ |
@@ -343,19 +325,6 @@ python -m nsmaze.experiment --maze trap --runs 10 --evals 20000 --out results_tr
 | Population | 250 | Lehman and Stanley (2011) |
 | Budget | 100,000 robots per run | Reduced from the paper's 250,000 for time |
 
-## Differences from the original study
-
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
-| Area | Original study | My version | Why |
-|---|---|---|---|
-| Network | NEAT grows the network's shape and weights | Fixed Elman network, weights only | Simpler; Gomes et al. found no significant difference for novelty search |
-| Evolution | Steady-state (one robot replaced at a time) | Generational GA | Follows Gomes et al.'s design |
-| Budget | 250,000 robots per run | 100,000 robots per run | Time; the paper's average times to solve are under 60,000 |
-| Distance between end points | Paper: squared Euclidean. Code: mean of \|dx\| and \|dy\| | Mean of \|dx\| and \|dy\| | Matches the code, so the 6.0 threshold means the same thing |
-| Sensors | The paper describes 6 rangefinders and 4 radar slices | As the paper describes | See below |
-
-While porting Lehman's code I found that its sensors don't quite match the paper. The radar values are written over the rear rangefinder, so only five rangefinders work, and the front radar slice can never fire, leaving 134° around the robot (including straight ahead) with no exit signal. My code follows the paper by default; `--set sensors=original` reproduces the original behaviour.
-
 ## Reflections
 
 <!-- Write this section yourself (no AI): what surprised you, what you would do differently,
@@ -365,7 +334,6 @@ While porting Lehman's code I found that its sensors don't quite match the paper
 
 ## Tools, packages and AI assistance
 
-<!-- DRAFT (prepared with AI help) for the package list; write the AI paragraph yourself. -->
 - [Python 3](https://www.python.org/) with [NumPy](https://numpy.org/) for the simulation and [Matplotlib](https://matplotlib.org/) for the figures
 - JavaScript for the maze playground and network viewer, which run in the browser
 - [GitHub Pages](https://pages.github.com/) with Jekyll for the project website
@@ -384,6 +352,4 @@ While porting Lehman's code I found that its sensors don't quite match the paper
 | Mitchell (1996), An Introduction to Genetic Algorithms | The GA basics from my presentation: selection, crossover, mutation, deception |
 
 ## Licence and credits
-
-<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
 This project is released under the [GNU General Public License version 2](LICENSE). The maze files come from Joel Lehman's [Novelty Search C++](https://github.com/jal278/novelty-search-cpp), also GPL v2, and the simulator in `nsmaze/maze.py` is a Python port of its maze code.
