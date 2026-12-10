@@ -107,9 +107,8 @@ canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
 </head>
 <body>
 <main>
-  <h1>Inside two evolved robots</h1>
-  <p class="lead">Both robots have the same body, the same sensors and the same maze. One was evolved by
-    <strong>rewarding new places</strong>, the other by <strong>rewarding getting close to the exit</strong>.
+  <h1>Demonstration of the network decisions</h1>
+  <p class="lead">
     Press play to watch each robot move and its network decide where to go.</p>
 
   <div class="transport" role="group" aria-label="Playback">
@@ -455,7 +454,7 @@ document.addEventListener('keydown', e => {
 
 const src = DATA.robots.map(r => `${r.label.toLowerCase()} (run ${r.seed}${r.run_solved ? `, solved after ${r.evals_to_solve.toLocaleString()} evaluations` : ', not solved'})`);
 document.getElementById('source').textContent =
-  `Robots shown: ${src.join(' and ')}, on the ${maze.name} maze from Lehman and Stanley (2011). Inspired by a maze-solving network viewer shared on Reddit.`;
+  `Robots shown: ${src.join(' and ')}, on the ${maze.name} maze from Lehman and Stanley (2011).`;
 
 readColors();
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); render(); });

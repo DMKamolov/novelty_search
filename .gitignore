@@ -4,7 +4,12 @@ __pycache__/
 .venv/
 
 # Run outputs (regenerate with the commands in README.md)
+# Run outputs. The main experiment's JSON is tracked so the numbers in the README can be
+# checked from a clone; the .npz end-point dumps and the scratch result folders stay out.
 results*/
+!results/
+results/*
+!results/*.json
 smoke*/
 /figures*/
 

@@ -179,17 +179,57 @@ Population 250 and 40 runs per method and maze, as in the paper. Each run gets 1
 
 ## Results
 
-<!-- After the full 40-run experiment:
-     1. python -m nsmaze.plots --figures docs/figures
-     2. Paste the table from docs/figures/summary.md here.
-     3. Uncomment the figures below and write, in your own words, what you found for each research question.
+<!-- The table and figures below are generated output (python -m nsmaze.plots --figures docs/figures).
+     The reading of them under each research question is still for you to write. -->
+
+40 runs per method per maze. Each run had up to 100,000 evaluations and stopped as soon as a
+robot reached the exit.
+
+| Maze | Method | Runs solved | Mean evaluations to solve | Paper |
+| --- | --- | --- | --- | --- |
+| hard | novelty | 38 of 40 | 22,599 | 39/40, mean 35,109 |
+| hard | fitness | 0 of 40 | – | 3/40 |
+| hard | random | 0 of 40 | – | 4/40 |
+| medium | novelty | 40 of 40 | 6,579 | 40/40, mean 18,274 |
+| medium | fitness | 30 of 40 | 23,372 | 40/40, mean 56,334 |
+| medium | random | 7 of 40 | 53,422 | 21/40 |
+
+The paper's figures come from Lehman and Stanley (2011), who allowed 250,000 evaluations per
+run rather than my 100,000, which is the most likely reason my fitness and random baselines
+solve the hard maze less often than theirs did.
 
 ![Share of hard-maze runs that found the exit over time](docs/figures/success_hard.png)
 ![Where robots ended up in the hard maze](docs/figures/endpoints_hard.png)
 ![Share of medium-maze runs that found the exit over time](docs/figures/success_medium.png)
--->
 
-*Results from the full 40-run experiment will go here.*
+<!-- DRAFT (prepared with AI help) from the numbers printed by `python -m nsmaze.findings`.
+     Rewrite in your own words before submitting; the numbers are yours to keep. -->
+
+**1. Under what conditions does novelty search beat fitness-based search?** On the hard
+maze, decisively: 38 of 40 runs against 0 of 40. On the medium maze the gap narrows to 40 of
+40 against 30 of 40, and when fitness-based search does solve the medium maze it gets just as
+close as novelty does (2.7 units against 2.6). So the advantage tracks how *deceptive* a maze
+is, not how hard it is.
+
+**2. Is the advantage smaller when the maze is less deceptive?** Yes, and by a lot. Novelty's
+margin over fitness-based search falls from 38 runs to 10 when I move from the hard maze to
+the medium one.
+
+**3. Where do the robots actually go?** The spread column in `python -m nsmaze.findings` is
+the clearest answer I found. On the hard maze all 40 fitness runs peaked at exactly the same
+result, 38.9 units from the exit, with a spread of 0.0 across runs — forty independent seeds,
+the same dead end, every time. Their end points cluster tightly (standard deviation 12.9 by
+26.0) around a median of 39 units from the goal. Novelty's robots end a median of 144 units
+away, spread 53 by 44. The method whose robots finish three and a half times further from the
+exit is the one that finds it, which is Lehman and Stanley's thesis measured on my own runs.
+
+**4. Is novelty search just random search?** No. Random selection spreads out too — its end
+points have a standard deviation of 38.7 by 30.7 around a median of 142 units, close to
+novelty's numbers — and it still solved the hard maze 0 times out of 40 against novelty's 38.
+Spreading out is not enough on its own; the archive, which remembers where the search has
+already been, is what separates them. Random selection also got closer to the exit than
+fitness-based search ever did (22.3 units against 38.9) without once solving the maze, which
+says the fitness gradient is not merely unhelpful here but actively misleading.
 
 ## Running the code
 
@@ -248,6 +288,16 @@ python -m nsmaze.figures_robot --maze hard --out docs/figures
 ```
 
 Add `--at X Y` and `--heading DEG` to place the robot somewhere else.
+
+**4b. The numbers behind the results:**
+
+```
+python -m nsmaze.findings
+```
+
+This prints, for each maze and method, how close the best robot of any run ever got, how much
+that varied between runs, and how far from the goal a typical robot ended. The variation is
+the interesting part: a spread near zero means every run converged on the same place.
 
 **5. Watch two evolved robots:**
 
