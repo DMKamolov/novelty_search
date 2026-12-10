@@ -36,25 +36,31 @@ Vocabulary list you can refer to while exploring the file.
 
 | Term | Where it comes from | In this project |
 |---|---|---|
-| Evolution | Biology: how living things change over many generations | The outer loop: score a population of robots, then build the next one from the best scorers |
-| Individual | Biology: one living thing | One robot |
-| Genome | Biology: the genetic instructions carried inside a living thing | The 232 numbers that are the weights of that robot's network |
-| Population | Biology: all the living things of one kind alive at one time | The 250 robots scored in one generation |
-| Generation | Breeding: one round of parents producing offspring | One cycle: score all 250 robots, then build 250 replacements |
-| Fitness | Biology: how well a living thing survives and reproduces | The score that decides which robots become parents (see the note below) |
-| Selection | Breeding: choosing which ones are allowed to reproduce | Tournament of 3: pick three robots at random, the best scorer becomes a parent |
-| Parent | Biology: a living thing that reproduces | A robot chosen to be copied into the next generation |
-| Child | Biology: offspring | A copy of a parent with small random changes |
-| Mutation | Biology: a random change in the genetic instructions | Each weight has a 5% chance of a small Gaussian change |
-| Crossover | Biology: how two parents' genetic instructions combine in their offspring | Not used here, following Gomes et al. (2015); tested as an extra condition if time allows |
-| Elitism | No biological counterpart; an engineering addition | The 5 best robots carry over to the next generation unchanged |
+| Evolution | how living things change over many generations | The outer loop: score a population of robots, then build the next one from the best scorers |
+| Individual | one living thing | One robot |
+| Genome | the genetic instructions carried inside a living thing | The 232 numbers that are the weights of that robot's network |
+| Population | all the living things of one kind alive at one time | The 250 robots scored in one generation |
+| Generation | one round of parents producing offspring | One cycle: score all 250 robots, then build 250 replacements |
+| Fitness | how well a living thing survives and reproduces | The objective score: 300 − the distance from a robot's end point to the exit. Computed in every run, but it only decides parents in the fitness method (`fit` in `search.py`) |
+| Selection signal |the thing this project varies | The number that actually decides which robots become parents: fitness, novelty, a random number or a blend (`score` in `search.py`) |
+| Selection | choosing which ones are allowed to reproduce | Tournament of 3: pick three robots at random, the best scorer becomes a parent |
+| Parent | a living thing that reproduces | A robot chosen to be copied into the next generation |
+| Child | offspring | A copy of a parent with small random changes |
+| Mutation | a random change in the genetic instructions | Each weight has a 5% chance of a small Gaussian change |
+| Crossover | how two parents' genetic instructions combine in their offspring | Not used here, following Gomes et al. (2015); tested as an extra condition if time allows |
+| Elitism | an engineering addition | The 5 best robots carry over to the next generation unchanged |
 
 
 ## Motivation
 
 In an earlier project I evolved Prisoner's Dilemma strategies, where each individual was a 70-letter string of C's and D's — a lookup table giving the strategy's move for every possible history of the last three games. I scored each strategy by its average points per round against eight fixed opponents, and built each new generation by copying the best scorers with small random changes. The evolved strategies beat TIT FOR TAT in 38 of 40 runs, but only by exploiting quirks of those eight opponents. Dropped into a new environment, they beat it in just 3 of 40.
 
-Novelty search takes that lesson further by asking: if a fitness function can mislead evolution, what happens if we drop the objective altogether? Misleading fitness is called deception, where the score points away from the real solution, as in a maze where the way out first leads away from the exit. I want to test whether rewarding new behaviour really beats rewarding progress towards the goal.
+
+That project taught me to question a fitness function. This is where I discovered Lehman and Stanley. When I went through their article I thought that they are after something sharper. **Deception**, where even a reasonable, correctly specified objective actively points away from the solution, as in a maze whose exit can only be reached by first walking away from it.
+
+A quote from their paper explains that "sometimes pursuing what appears to be a reasonable objective produces an unreasonable objective function." Novelty search is the most interesting proposed response to that. It stops rewarding progress towards the goal and rewards doing something new instead.
+
+So the question I am testing is not whether novelty search is better than fitness-based search. The authors explicitly disown that quote (Section 9.1: "we would be remiss if the reader infers a message that novelty search is 'better' than objective-based search"). The question is **when** abandoning the objective helps, and where it stops helping.
 
 
 ### Where each part lives in the code
@@ -123,13 +129,13 @@ between it and the exit. The radar says "leftish" and nothing more, which is wha
 mazes deceptive: a robot can drive toward that signal all the way into a trap.
 
 
-**What "ending close to the exit" means.** Each robot gets 400 timesteps. Only where it is at the end counts. "Close" is the straight-line distance from that final point to the goal, ignoring walls. A robot that ends within 5 units of the goal has solved the maze, and the run stops there.
+**What "ending close to the exit" means.** Each robot gets 400 timesteps. Only where it is at the end counts. "Close" is the straight-line distance from that final point to the goal, ignoring walls. A robot that comes within 5 units of the goal counts as solving the maze; it then freezes in place for its remaining timesteps, so its end point is also the point where it solved. The run stops at the end of that generation.
 
 Ignoring walls is exactly what makes the maze deceptive. A robot stuck in the dead end below the goal in the hard maze is close as the crow flies, so fitness rewards it, even though it can never get out that way.
 
 ### How each method scores a robot
 
-All methods look at the same thing which is the robot's final position. Fitness rewards being close to the goal:
+Fitness and novelty read the same raw measurement — the robot's final position — and differ only in what they compare it against. Fitness rewards being close to the goal:
 
 ```math
 \text{fitness} = 300 - d(\text{end point}, \text{goal})
@@ -147,6 +153,15 @@ where μ<sub>i</sub> is the i-th nearest end point. A small example: if 249 robo
 
 **The archive** is the memory of where search has already been. Once per generation, each robot joins it if its end point is further than a threshold from the nearest point already stored. The threshold starts at 6.0 and adjusts itself so the archive grows steadily. It drops 5% after 10 generations with no additions (never below 0.25) and rises 20% if more than four robots join in one generation.
 
+<!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. -->
+**Where the goal still gets in.** "Novelty ignores the objective" is a claim about the *selection signal*, not about the whole experiment. The exit reaches a novelty run in three other places:
+
+1. **The stopping check.** Something has to notice when a robot has reached the exit, or the run never ends. It reads the population; it never changes who reproduces.
+2. **The radar sensors.** Four of the network's ten inputs fire in the slice facing the exit, so the robot is told roughly where the goal lies even though its score never is. `--set sensors=noradar` removes it.
+3. **The choice of behaviour.** Using the final (x, y) is a decision made by someone who knew this was a navigation task. But it says *position matters*, not *position (31, 20) matters*: the algorithm gets the vocabulary, not the answer.
+
+`tests/test_goal_independence.py` measures the first two. With the radar off a novelty run is identical wherever the exit is placed and a fitness run is not; with the radar on, the novelty run changes too.
+
 **Random selection** gives every robot a fresh random score, so parents are chosen by chance.
 
 **The blend** (stretch) rescales fitness and novelty to 0–1 within each generation and adds them: score = (1 − w) × fitness + w × novelty, with w = 0.5. I call the weight w because Lehman and Stanley already use ρ for the novelty score.
@@ -159,13 +174,15 @@ The website adds an applied and creative side, by making it something testable f
 
 ## Research questions and hypotheses
 
-1. **Does novelty search beat fitness-based search in a deceptive maze?**
+1. **Under what conditions does novelty search beat fitness-based search in a deceptive maze?** Not whether it is the better method in general, which the authors disown, but how large the gap is here and what it costs.
 2. **Is the advantage smaller when the maze is less deceptive?**
 3. **Where do the robots actually go?**
 4. **Is novelty search just random search?**
    - The paper's random baseline solved the medium maze in 21 of 40 runs and the hard maze in only 4 of 40. If novelty search clearly beats random selection, its advantage is not just added randomness.
 5. **If time allows, I will also test if blending novelty and fitness do better than either alone.**
    - Cuccu and Gomez (2011) found that novelty alone can fail when there are too many possible behaviours, and that blends with 40–90% novelty worked best. Gomes et al. (2015) found the 50/50 blend among the best methods in mazes, while 75% novelty did worse. I will test a 50/50 blend on the hard maze.
+6. **Where does novelty search stop working?**
+   - <!-- DRAFT (prepared with AI help): rewrite in your own words before submitting. --> In the original study it fails as soon as the behaviour space stops being constrained. With two walls of the hard maze removed so robots can drive off into open space, novelty search solved only 5 of 100 runs, no better than fitness-based search at 2 of 100 (Section 6.3). The authors propose minimal criteria as a remedy but never test it on that map, so this is a gap I can actually reach: `mazes/trap_maze.txt` and the playground let me build an unenclosed maze and check it.
 
 ## Method
 
@@ -211,6 +228,17 @@ python -m nsmaze.plots --results smoke --figures smoke_figures
 ```
 
 Novelty search usually finds the exit in most of these runs; fitness-based search usually doesn't. One short run on its own is not a reliable test, because the time novelty search needs varies a lot from run to run.
+
+**2b. Check that novelty really is blind to the exit (a few seconds).**
+
+```
+python tests/test_goal_independence.py
+```
+
+This runs short searches with the exit in two different places and compares every end
+point. With the radar off, a novelty run is identical either way; a fitness run is not;
+and with the radar on, the novelty run changes too, because the exit's direction is one
+of the robot's sensor inputs.
 
 **3. The main experiment (a few hours).** 40 runs each of novelty, fitness and random, on both mazes, using all CPU cores. Runs stop early once a robot reaches the exit, and finished runs are skipped if you restart:
 
@@ -289,6 +317,7 @@ python -m nsmaze.experiment --maze trap --runs 10 --evals 20000 --out results_tr
 | `nsmaze/figures_robot.py` | The sensor and momentum figures, computed from `maze.py` so they cannot go stale |
 | `nsmaze/replay.py`, `nsmaze/viewer_template.html` | Build the network viewer page |
 | `nsmaze/show_maze.py` | Draws a maze file so you can check it |
+| `tests/test_goal_independence.py` | Checks that novelty's selection signal never reads the exit, and that the radar sensors do |
 | `mazes/` | `medium` and `hard` from Lehman's code; `trap` is my own test maze |
 | `docs/` | The project website (GitHub Pages): `index.md`, `figures/`, `viewer/`, `playground/` |
 | `requirements.txt` | The Python packages needed (NumPy, Matplotlib) |

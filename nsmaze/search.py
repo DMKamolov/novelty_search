@@ -112,6 +112,14 @@ def run(cfg: Config):
 
     for gen in range(generations):
         ends, reached, _ = simulate(ElmanPopulation(pop), maze, cfg.sensors)
+
+        # `fit` is the objective yardstick, not necessarily the selection signal. It is
+        # computed every generation in every method (for the log, and to pick `best`),
+        # but it only becomes `score` in the fitness method. `score`, below, is the one
+        # number that decides who reproduces, and varying it is the whole experiment.
+        # Novelty never reads maze.goal. The goal still reaches a novelty run twice over:
+        # through the robot's radar sensors, and through the `reached` stopping check.
+        # See tests/test_goal_independence.py.
         dist_goal = np.hypot(*(ends - maze.goal).T)
         fit = np.maximum(cfg.fitness_bias - dist_goal, 0.1)    # floor as in the C++
         evals = (gen + 1) * cfg.pop_size
