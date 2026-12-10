@@ -91,7 +91,6 @@ The only thing that changes between the methods compared here is the score.
 | Random selection | Nothing: every robot gets a random score, so parents are picked by chance | If novelty search only wins by adding randomness, this would do just as well |
 | Blend (stretch) | Half fitness, half novelty | Cuccu and Gomez (2011) found a mix can beat both pure methods |
 
-This combines a technique I have worked with (a genetic algorithm with selection and mutation) with a new one (novelty search, including its archive of past behaviours). If time allows, I will add a fourth, hybrid method from Cuccu and Gomez (2011): each robot's score is a blend, (1 − w) × fitness + w × novelty, with both scores first rescaled to 0–1 within the population. They found blends between w = 0.4 and 0.9 beat both pure methods on their task. Gomes et al. (2015) found an equal 50/50 blend among the best ways to combine the two in mazes, so I will use w = 0.5.
 
 ## The task: mazes and robot
 
